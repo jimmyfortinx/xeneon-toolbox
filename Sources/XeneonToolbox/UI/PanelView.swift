@@ -65,7 +65,7 @@ struct RootView: View {
     private var fullUI: some View {
         HStack(spacing: 0) {
             if !model.fullscreen {
-                NavRail(route: $model.route, touchStatus: model.touchStatus, todos: model.todos,
+                NavRail(route: $model.route, tabs: model.tabs, touchStatus: model.touchStatus, todos: model.todos,
                         focusTimer: model.focusTimer, exportMode: model.exportMode,
                         onToggleTouch: { model.toggleTouch() },
                         onMenu: { model.showRailMenu = true })
@@ -213,9 +213,9 @@ struct RootView: View {
         case .deck: DeckView(model: model, deck: model.deck, gestures: model.gestures)
         case .surfaces: SurfacesView(model: model)
         case .clock: ClockAppView(store: model.worldClocks, timer: model.focusTimer, exportMode: model.exportMode)
-        case .tasks: TasksView(todos: model.todos, exportMode: model.exportMode)
+        case .tasks: TasksView(todos: model.todos, exportMode: model.exportMode, showAI: model.showAI)
         case .web: BrowserView(model: model, web: model.web)
-        case .chat: ChatView(model: model)
+        case .chat: if model.showAI { ChatView(model: model) }
         }
     }
 }
@@ -224,6 +224,7 @@ struct RootView: View {
 /// button for everything that isn't a destination.
 struct NavRail: View {
     @Binding var route: AppRoute
+    var tabs: [AppRoute] = AppRoute.tabs
     var touchStatus: ToolboxModel.TouchStatus
     let todos: TodoStore
     let focusTimer: FocusTimer
@@ -235,7 +236,7 @@ struct NavRail: View {
 
     @ViewBuilder private var navButtons: some View {
         VStack(spacing: 6) {
-            ForEach(AppRoute.tabs) { r in
+            ForEach(tabs) { r in
                 NavButton(route: r, selected: route == r, todos: todos, focusTimer: focusTimer) {
                     withAnimation(Motion.page) { route = r }
                 }

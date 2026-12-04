@@ -128,6 +128,15 @@ final class ToolboxModel: ObservableObject {
     @Published var showNowPlaying = (AppDefaults.shared.object(forKey: "ui.showNowPlaying") as? Bool) ?? true {
         didSet { AppDefaults.shared.set(showNowPlaying, forKey: "ui.showNowPlaying") }
     }
+    /// Off hides every AI feature: the Assistant tab, its settings, its permissions and the remote's chat.
+    @Published var showAI = (AppDefaults.shared.object(forKey: "ui.showAI") as? Bool) ?? true {
+        didSet {
+            AppDefaults.shared.set(showAI, forKey: "ui.showAI")
+            if !showAI, route == .chat { route = .dashboard }
+        }
+    }
+    /// The rail tabs, without the Assistant when AI is hidden.
+    var tabs: [AppRoute] { AppRoute.tabs.filter { showAI || $0 != .chat } }
     @Published var showSettings = false
     @Published var showRailMenu = false         // the rail's "⋯" menu
     @Published var showAgenda = false           // today's calendar schedule overlay
@@ -586,7 +595,7 @@ final class ToolboxModel: ObservableObject {
     /// the immersive app view", matching the fullscreen gesture language.
     private func handleSwipeApp(_ next: Bool) {
         guard !hiddenToBadge, displayMode == .full else { return }
-        let all = AppRoute.tabs
+        let all = tabs
         guard let i = all.firstIndex(of: route) else { return }
         let j = next ? (i + 1) % all.count : (i - 1 + all.count) % all.count
         swipeDirection = next ? 1 : -1   // page follows the finger, even on wrap-around
@@ -689,7 +698,7 @@ final class ToolboxModel: ObservableObject {
 
     init() {
         if let r = ProcessInfo.processInfo.environment["XENEON_ROUTE"],
-           let route = AppRoute(rawValue: r) {
+           let route = AppRoute(rawValue: r), showAI || route != .chat {
             self.route = route
         }
         switch ProcessInfo.processInfo.environment["XENEON_DISPLAY"] {
@@ -754,7 +763,7 @@ final class ToolboxModel: ObservableObject {
             guard let self else { return false }
             let idle = Date().timeIntervalSince(lastTouchInputAt ?? launchedAt)
             let interacting = showSettings || showRailMenu || showAgenda || showNowPlayingFull || crashPrompt != nil
-                || dashboardCommands.editing || agent.busy
+                || dashboardCommands.editing || (showAI && agent.busy)
             return UpdateStrategy.isQuietMoment(idleSeconds: idle, interacting: interacting, fullUI: displayMode == .full)
         }
         if let demo = ProcessInfo.processInfo.environment["XENEON_UPDATE_DEMO"] { updater.demo(demo) } else { updater.start() }

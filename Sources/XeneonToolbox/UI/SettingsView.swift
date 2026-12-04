@@ -16,6 +16,14 @@ struct SettingsView: View {
 
     private func dismiss() { onClose() }
 
+    /// Permissions no visible feature needs.
+    private var hiddenPermissions: Set<AppPermission> {
+        var out: Set<AppPermission> = []
+        if model.touchHandledExternally { out.insert(.inputMonitoring) }
+        if !model.showAI { out.formUnion([.microphone, .speech]) }   // voice input is only for the assistant
+        return out
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
@@ -123,10 +131,11 @@ struct SettingsView: View {
                         }
                     }
                     section("Permissions", "What macOS must allow, and where to turn each one on.", "lock.shield.fill", Theme.ice) {
-                        PermissionsList(hidden: model.touchHandledExternally ? [.inputMonitoring] : [])
+                        PermissionsList(hidden: hiddenPermissions)
                     }
-                    section("Assistant", "Conversations are stored on this Mac.", "sparkles", Theme.batteryLow) {
-                        if confirmClear {
+                    section("Assistant", model.showAI ? "Conversations are stored on this Mac." : nil, "sparkles", Theme.batteryLow) {
+                        Toggle("Show the AI assistant", isOn: $model.showAI)
+                        if model.showAI, confirmClear {
                             HStack(spacing: 10) {
                                 Text("Delete every conversation?").font(.deck(14)).foregroundStyle(Theme.textSecondary)
                                 Spacer(minLength: 0)
@@ -141,7 +150,7 @@ struct SettingsView: View {
                                         .background(Capsule().fill(Color.white.opacity(0.06)))
                                 }.buttonStyle(.pressable)
                             }
-                        } else {
+                        } else if model.showAI {
                             Button { confirmClear = true } label: {
                                 Label("Clear all conversations", systemImage: "trash")
                                     .font(.deck(15, .semibold)).foregroundStyle(Theme.batteryLow)

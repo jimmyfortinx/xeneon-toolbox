@@ -335,6 +335,9 @@ function paintState(s){
   document.getElementById('mem').textContent=(s.mem??0)+'%';
   document.getElementById('clock').textContent=s.time||'';
   document.querySelectorAll('#pages button').forEach(b=>b.classList.toggle('on',b.dataset.route===s.route));
+  aiOn=s.ai!==false;
+  document.querySelector('#pages button[data-route="chat"]').style.display=aiOn?'':'none';
+  document.querySelector('.chatcard').style.display=aiOn?'':'none';
   document.querySelectorAll('#display button').forEach(b=>b.classList.toggle('on',b.dataset.mode===s.display));
   document.getElementById('brightwrap').style.display=s.canBrightness?'flex':'none';
   if(s.canBrightness&&!brightFocused){bright.value=s.brightness;brightv.textContent=s.brightness+'%';}
@@ -400,7 +403,8 @@ function paintChat(d){
   updateScrollBtn();
 }
 
-async function tick(){ paintState(await j('/api/state')); paintChat(await j('/api/agent')); }
+let aiOn=true;
+async function tick(){ paintState(await j('/api/state')); if(aiOn)paintChat(await j('/api/agent')); }
 tick(); setInterval(tick,1500);
 
 const text=document.getElementById('text');

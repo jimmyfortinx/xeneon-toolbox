@@ -151,6 +151,8 @@ final class RemoteServer: ObservableObject {
         switch (req.method, req.path) {
         case ("GET", "/api/state"):
             return json(state(model))
+        case ("GET", "/api/agent"), ("POST", "/api/agent"), ("GET", "/api/image") where !model.showAI:
+            return ("404 Not Found", "text/plain", Data("Assistant is hidden".utf8))
         case ("GET", "/api/agent"):
             return json(["turns": turns(model), "busy": model.agent.busy])
         case ("GET", "/api/image"):
@@ -162,7 +164,8 @@ final class RemoteServer: ObservableObject {
             }
             return ("404 Not Found", "text/plain", Data())
         case ("POST", "/api/route"):
-            if let r = body(req)["route"] as? String, let route = AppRoute(rawValue: r == "assistant" ? "chat" : r) {
+            if let r = body(req)["route"] as? String, let route = AppRoute(rawValue: r == "assistant" ? "chat" : r),
+               model.showAI || route != .chat {
                 model.route = route
                 if model.displayMode != .full { model.setDisplay(.full) }
             }
@@ -251,6 +254,7 @@ final class RemoteServer: ObservableObject {
             "brightness": m.brightness,
             "canBrightness": m.canControlBacklight,
             "touch": touch,
+            "ai": m.showAI,
             "time": f.string(from: Date()),
         ]
         if let np = m.media.nowPlaying {

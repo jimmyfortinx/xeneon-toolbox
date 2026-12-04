@@ -4,9 +4,12 @@ import ToolboxKit
 struct TasksView: View {
     @ObservedObject var todos: TodoStore
     var exportMode = false   // off-screen render: static add bar + non-scrolling list
+    var showAI = true        // off: no hints that point to the assistant
     @State private var newTitle = ""
     @FocusState private var inputFocused: Bool
     @State private var dueEditor: TodoItem?
+
+    private var placeholder: String { showAI ? "Add a task… (or ask the assistant to remind you)" : "Add a task…" }
 
     private var open: Int { todos.items.filter { !$0.done }.count }
 
@@ -64,11 +67,11 @@ struct TasksView: View {
         HStack(spacing: 12) {
             Image(systemName: "plus.circle.fill").font(.system(size: 24)).foregroundStyle(Theme.accent)
             if exportMode {
-                Text("Add a task… (or ask the assistant to remind you)")
+                Text(placeholder)
                     .font(.deck(17)).foregroundStyle(Theme.textFaint)
                 Spacer()
             } else {
-                TextField("Add a task… (or ask the assistant to remind you)", text: $newTitle)
+                TextField(placeholder, text: $newTitle)
                     .textFieldStyle(.plain).font(.deck(17)).foregroundStyle(Theme.textPrimary)
                     .focused($inputFocused)
                     .onSubmit(add)
@@ -146,7 +149,7 @@ struct TasksView: View {
                 .foregroundStyle(Theme.battery)
                 .background(Circle().fill(Theme.battery.opacity(0.16)).frame(width: 108, height: 108).blur(radius: 8))
             Text("Nothing on your list").font(.deck(24, .semibold)).foregroundStyle(Theme.textPrimary)
-            Text("Add a task above, or say \u{201C}remind me to…\u{201D} in the Assistant.")
+            Text(showAI ? "Add a task above, or say \u{201C}remind me to…\u{201D} in the Assistant." : "Add a task above.")
                 .font(.deck(15)).foregroundStyle(Theme.textFaint)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
