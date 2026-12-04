@@ -78,6 +78,9 @@ struct SettingsView: View {
                     section("Weather location", "IP lookup is only ISP-accurate — pin your real city here.", "location.fill", Theme.time) {
                         WeatherLocationPicker(weather: model.weather)
                     }
+                    section("T3 Code", "The Threads tile reads this Mac's T3 Code on its own. Add other T3 Code servers here.", "bubble.left.and.text.bubble.right.fill", Theme.gpu) {
+                        T3RemoteSettings(service: model.t3Threads)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .top)
 
