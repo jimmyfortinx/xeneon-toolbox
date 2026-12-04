@@ -340,6 +340,15 @@ open XeneonToolbox.app
 
 Grant **Xeneon Toolbox** both **Input Monitoring** (read touch) and
 **Accessibility** (inject events) in **System Settings → Privacy & Security**.
+
+`make-app.sh` signs the app with your **Apple Development** certificate when it
+finds one (any free Apple ID gets one: Xcode → Settings → Accounts → Manage
+Certificates). macOS then keeps these permissions from one build to the next.
+Without a certificate it falls back to an ad-hoc signature and prints a warning:
+you must grant the permissions again after every build. Set
+`LOCAL_SIGN_IDENTITY` to pick another identity, or to `-` to force ad-hoc.
+The build needs full Xcode (not only the Command Line Tools); the script uses
+`/Applications/Xcode.app` automatically when it is there.
 If the `xeneon-touch` CLI is running, quit it first — only one process can hold
 the digitizer.
 
