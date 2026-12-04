@@ -242,7 +242,7 @@ final class RemoteServer: ObservableObject {
     private func state(_ m: ToolboxModel) -> [String: Any] {
         let f = DateFormatter(); f.dateFormat = "EEE d MMM · HH:mm"
         let touch: String
-        switch m.touchStatus { case .active: touch = "active"; case .searching: touch = "searching"; case .off: touch = "off" }
+        switch m.touchStatus { case .active: touch = "active"; case .searching: touch = "searching"; case .off: touch = "off"; case .external: touch = "external" }
         var out: [String: Any] = [
             "route": m.route.rawValue,
             "display": display(m.displayMode),

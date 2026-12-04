@@ -108,7 +108,8 @@ final class ToolboxModel: ObservableObject {
     @Published var displayMode: DisplayMode = .minimal   // ambient default; tap to wake to full
     @Published var fullscreen = false {                  // hide the nav rail; page fills the panel
         didSet {
-            if fullscreen, !oldValue, !fsTutorialSeen { showFsTutorial = true }
+            // The coach marks teach our driver's gestures; they don't exist under Touchscreen Gestures.
+            if fullscreen, !oldValue, !fsTutorialSeen, !touchHandledExternally { showFsTutorial = true }
         }
     }
     @Published var showFsTutorial = false                // first-run fullscreen gesture coach marks
@@ -207,6 +208,10 @@ final class ToolboxModel: ObservableObject {
     }
 
     @Published var touchOn = false
+    /// Touchscreen Gestures drives the panel: our driver stays off and its
+    /// settings are hidden.
+    @Published private(set) var touchHandledExternally = false
+    private let touchscreenGestures = TouchscreenGestures()
     @Published var edgeDetected = false
     @Published var touchSeized = false          // exclusive hold; false = macOS also acts as trackpad
     private var seizeRetries = 0                 // fast seize attempts so far (policy backs off after a few)
@@ -654,8 +659,11 @@ final class ToolboxModel: ObservableObject {
 
     /// What the touch control shows: Active (driving the panel), Searching
     /// (wants touch but hasn't acquired the digitizer yet), or Off.
-    enum TouchStatus { case active, searching, off }
-    var touchStatus: TouchStatus { !touchOn ? .off : (edgeDetected ? .active : .searching) }
+    enum TouchStatus { case active, searching, off, external }
+    var touchStatus: TouchStatus {
+        if touchHandledExternally { return .external }
+        return !touchOn ? .off : (edgeDetected ? .active : .searching)
+    }
 
     init() {
         if let r = ProcessInfo.processInfo.environment["XENEON_ROUTE"],
@@ -717,7 +725,7 @@ final class ToolboxModel: ObservableObject {
         // just look active for screenshots.
         let env = ProcessInfo.processInfo.environment
         if env["XENEON_DEMO_TOUCH"] != nil { touchOn = true; edgeDetected = true }
-        else if env["XENEON_NO_TOUCH"] == nil { startTouch() }
+        else if env["XENEON_NO_TOUCH"] == nil { followTouchscreenGestures() }
         if remoteEnabled { remote.start() }
         updater.isQuiet = { [weak self] in
             guard let self else { return false }
@@ -737,7 +745,25 @@ final class ToolboxModel: ObservableObject {
         }
     }
 
+    /// Run our driver only while Touchscreen Gestures isn't driving the panel.
+    private func followTouchscreenGestures() {
+        touchscreenGestures.onChange = { [weak self] active in
+            guard let self else { return }
+            if active {
+                AppLog.info("touch", "Touchscreen Gestures handles the panel — our driver stays off")
+                touchHandledExternally = true
+                if touchOn { stopTouch() }
+            } else {
+                touchHandledExternally = false
+                startTouch()
+            }
+        }
+        touchscreenGestures.start()
+    }
+
     func startTouch() {
+        // Opening the digitizer asks for Input Monitoring and would fight the other driver.
+        guard !touchHandledExternally else { return }
         touchOn = true
         cursor.onRealPointerInput = { [weak self] in self?.touch.realPointerMoved() }
         cursor.start()   // hide the pointer while touching; shows again on real mouse use

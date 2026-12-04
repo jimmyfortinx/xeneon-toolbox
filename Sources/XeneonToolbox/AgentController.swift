@@ -377,6 +377,7 @@ final class AgentController: ObservableObject {
             app.route = r; return "Opened \(r.title)."
         case "set_touch":
             guard let app else { return "App unavailable." }
+            if app.touchHandledExternally { return "Touch is handled by Touchscreen Gestures; quit it to use the built-in driver." }
             let on = args["enabled"] as? Bool ?? false
             on ? app.startTouch() : app.stopTouch()
             return "Touch \(on ? "enabled" : "disabled")."
@@ -398,7 +399,7 @@ final class AgentController: ObservableObject {
             guard let app else { return "App unavailable." }
             let s = app.metrics.snap
             let tabName = app.route == .chat ? "assistant" : app.route.rawValue
-            var out = "tab=\(tabName); touch=\(app.touchStatus == .active ? "active" : app.touchOn ? "searching" : "off"); cpu=\(Int(s.cpu*100))%; mem=\(Fmt.gb(s.memUsed))/\(Fmt.gb(s.memTotal))GB; diskFree=\(Fmt.gb(s.diskFree))GB; uptime=\(Fmt.uptime(s.uptime))"
+            var out = "tab=\(tabName); touch=\(app.touchStatus == .external ? "touchscreen-gestures" : app.touchStatus == .active ? "active" : app.touchOn ? "searching" : "off"); cpu=\(Int(s.cpu*100))%; mem=\(Fmt.gb(s.memUsed))/\(Fmt.gb(s.memTotal))GB; diskFree=\(Fmt.gb(s.diskFree))GB; uptime=\(Fmt.uptime(s.uptime))"
             if let b = s.battery { out += "; battery=\(Int(b.level*100))%\(b.charging ? " (charging)" : "")" }
             if let t = s.thermals, let soc = t.socC {
                 out += "; soc=\(Int(soc.rounded()))°C"

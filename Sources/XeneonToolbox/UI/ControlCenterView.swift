@@ -124,7 +124,7 @@ struct ControlCenterView: View {
                            Theme.battery, active: keepAwake.on) { keepAwake.toggle() }
             }
 
-            touchTile
+            if !model.touchHandledExternally { touchTile }
 
             if model.media.available, model.media.nowPlaying != nil {
                 NowPlayingBar(media: model.media, compact: true)

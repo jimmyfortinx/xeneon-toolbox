@@ -104,9 +104,13 @@ struct PermissionGuide: View {
 
 /// The Settings hub: every permission with a live lamp and the one-tap trip.
 struct PermissionsList: View {
+    /// Permissions no feature needs right now (e.g. Input Monitoring while
+    /// Touchscreen Gestures drives the panel).
+    var hidden: Set<AppPermission> = []
+
     var body: some View {
         VStack(spacing: 6) {
-            ForEach(AppPermission.allCases) { PermissionRow(permission: $0) }
+            ForEach(AppPermission.allCases.filter { !hidden.contains($0) }) { PermissionRow(permission: $0) }
         }
     }
 }
