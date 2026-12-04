@@ -428,6 +428,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.metrics.start()
         model.weather.start()
         model.runningApps.refresh()
+        if model.dashboardLayout.board.contains(where: { $0.tile == .t3Threads }) { model.t3Threads.start() }
         let env = ProcessInfo.processInfo.environment
         if env["XENEON_CALENDAR_DEMO"] != nil || env["XENEON_AGENDA"] != nil { model.calendar.start() }
         DispatchQueue.main.asyncAfter(deadline: .now() + warmup) { [self] in
