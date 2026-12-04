@@ -43,6 +43,7 @@ struct SettingsView: View {
                             modeButton("Minimal", "rectangle.compress.vertical") { model.setDisplay(.minimal); dismiss() }
                             modeButton("Sleep", "moon.fill") { model.setDisplay(.sleep); dismiss() }
                         }
+                        Toggle("Sharp text (HiDPI): draw the Edge at 2× and scale it to the panel", isOn: $model.sharpText)
                     }
                     section("Now Playing", "Show the player bar on the ambient screen. The dashboard has its own Now Playing tile.", "music.note", Theme.memory) {
                         Toggle("Show Now Playing on the ambient screen", isOn: $model.showNowPlaying)
@@ -190,12 +191,16 @@ struct SettingsView: View {
             Text("Display").foregroundStyle(Theme.textSecondary)
             Spacer()
             if let e = edge {
-                Text("\(e.modeLabel)\(e.refreshHz > 0 ? String(format: " @ %.0f Hz", e.refreshHz) : "")")
+                Text("\(e.modeLabel)\(e.pixelSize.width > e.pointSize.width ? " HiDPI" : "")\(e.refreshHz > 0 ? String(format: " @ %.0f Hz", e.refreshHz) : "")")
                     .font(.readout(14, .semibold)).foregroundStyle(e.isNativeMode ? Theme.textPrimary : Theme.warning)
                 if e.isNativeMode {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.battery)
                 } else {
-                    Button { model.displayIssue = DisplayModeAdvisor.check(ignoringDismissal: true) } label: {
+                    Button {
+                        // A mirrored panel on the wrong timing has no banner; repair it directly.
+                        if e.isMirroring { DisplayModeAdvisor.healMirroredTiming(force: true) }
+                        else { model.displayIssue = DisplayModeAdvisor.check(ignoringDismissal: true) }
+                    } label: {
                         Text("Fix").font(.deck(13, .semibold)).foregroundStyle(Theme.backgroundEdge)
                             .padding(.horizontal, 14).frame(height: 34)
                             .background(Capsule().fill(Theme.warning))
