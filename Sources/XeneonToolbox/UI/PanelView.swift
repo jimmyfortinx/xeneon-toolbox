@@ -262,7 +262,7 @@ struct NavRail: View {
             }
             VStack(spacing: 8) {
                 Rectangle().fill(Theme.stroke).frame(height: 1).padding(.horizontal, 20).padding(.bottom, 2)
-                touchButton
+                if touchStatus != .external { touchButton }   // Touchscreen Gestures owns touch
                 menuButton
             }
             .padding(.bottom, 14)
@@ -290,7 +290,7 @@ struct NavRail: View {
             switch touchStatus {
             case .active: return (Theme.battery, "Touch on")
             case .searching: return (Theme.netUp, "Searching")
-            case .off: return (Theme.textFaint, "Touch off")
+            case .off, .external: return (Theme.textFaint, "Touch off")
             }
         }()
         return Button(action: onToggleTouch) {

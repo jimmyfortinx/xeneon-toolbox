@@ -33,10 +33,12 @@ struct SettingsView: View {
                         edgeRow
                         touchStatusRow
                     }
-                    section("Touch calibration", "Use these if taps land mirrored or rotated.", "hand.tap.fill", Theme.accent) {
-                        Toggle("Flip horizontal", isOn: $model.flipX)
-                        Toggle("Flip vertical", isOn: $model.flipY)
-                        Toggle("Swap axes", isOn: $model.swapXY)
+                    if !model.touchHandledExternally {
+                        section("Touch calibration", "Use these if taps land mirrored or rotated.", "hand.tap.fill", Theme.accent) {
+                            Toggle("Flip horizontal", isOn: $model.flipX)
+                            Toggle("Flip vertical", isOn: $model.flipY)
+                            Toggle("Swap axes", isOn: $model.swapXY)
+                        }
                     }
                     section("Display", "Tap the screen to wake from these.", "rectangle.compress.vertical", Theme.accent) {
                         HStack(spacing: 12) {
@@ -47,7 +49,9 @@ struct SettingsView: View {
                     }
                     section("Now Playing", "Show the player bar on the ambient screen. The dashboard has its own Now Playing tile.", "music.note", Theme.memory) {
                         Toggle("Show Now Playing on the ambient screen", isOn: $model.showNowPlaying)
-                        Toggle("Slide along the bottom edge for volume, the top edge for brightness", isOn: $model.edgeSlidersEnabled)
+                        if !model.touchHandledExternally {
+                            Toggle("Slide along the bottom edge for volume, the top edge for brightness", isOn: $model.edgeSlidersEnabled)
+                        }
                     }
                     section("Screen", "Dim the screen, or turn it off to save power.", "sun.max.fill", Theme.netUp) {
                         if model.canControlBacklight {
@@ -119,7 +123,7 @@ struct SettingsView: View {
                         }
                     }
                     section("Permissions", "What macOS must allow, and where to turn each one on.", "lock.shield.fill", Theme.ice) {
-                        PermissionsList()
+                        PermissionsList(hidden: model.touchHandledExternally ? [.inputMonitoring] : [])
                     }
                     section("Assistant", "Conversations are stored on this Mac.", "sparkles", Theme.batteryLow) {
                         if confirmClear {
@@ -283,7 +287,25 @@ struct SettingsView: View {
         return img
     }
 
-    private var touchStatusRow: some View {
+    @ViewBuilder private var touchStatusRow: some View {
+        if model.touchHandledExternally { externalTouchRow } else { ownTouchRow }
+    }
+
+    /// Touchscreen Gestures drives the panel: say so, with nothing to manage here.
+    private var externalTouchRow: some View {
+        HStack(spacing: 10) {
+            Text("Touch").foregroundStyle(Theme.textSecondary)
+            Spacer()
+            HStack(spacing: 7) {
+                Circle().fill(Theme.battery).frame(width: 8, height: 8)
+                    .deckGlow(Theme.battery, strength: 0.6)
+                Text("Handled by Touchscreen Gestures").foregroundStyle(Theme.battery)
+            }
+        }
+        .font(.deck(14))
+    }
+
+    private var ownTouchRow: some View {
         let active = model.touchStatus == .active
         return HStack(spacing: 10) {
             Text("Touch").foregroundStyle(Theme.textSecondary)
