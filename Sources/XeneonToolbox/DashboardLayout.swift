@@ -4,7 +4,7 @@ import ToolboxKit
 /// The dashboard's gadgets, identified so a board can be saved.
 enum DashTile: String, CaseIterable, Codable, Identifiable {
     case clock, cpu, gpu, memory, network, storage, power, upNext, tasks, thermals, dock, clipboard, nowPlaying
-    case focus, worldClocks, weather, devices, quickActions, t3Threads
+    case focus, worldClocks, weather, devices, quickActions, t3Threads, slack
     var id: String { rawValue }
 
     var title: String {
@@ -28,6 +28,7 @@ enum DashTile: String, CaseIterable, Codable, Identifiable {
         case .devices: return "Devices"
         case .quickActions: return "Quick actions"
         case .t3Threads: return "T3 Code"
+        case .slack: return "Slack"
         }
     }
 
@@ -52,6 +53,7 @@ enum DashTile: String, CaseIterable, Codable, Identifiable {
         case .devices: return "wave.3.right"
         case .quickActions: return "bolt.fill"
         case .t3Threads: return "bubble.left.and.text.bubble.right.fill"
+        case .slack: return "number"
         }
     }
 
@@ -77,6 +79,7 @@ enum DashTile: String, CaseIterable, Codable, Identifiable {
         case .devices: return "Connected Bluetooth devices and their charge."
         case .quickActions: return "Keep awake, dark mode, screenshot, lock and more."
         case .t3Threads: return "T3 Code threads that need you. Tap one to open it."
+        case .slack: return "Unread Slack mentions and DMs per workspace. No setup."
         }
     }
 
@@ -91,6 +94,7 @@ enum DashTile: String, CaseIterable, Codable, Identifiable {
         case .worldClocks, .weather, .quickActions: return [.w, .s]
         case .devices: return [.s, .w]
         case .t3Threads: return [.t, .w, .l, .s]
+        case .slack: return [.s, .w]
         }
     }
 

@@ -56,9 +56,10 @@ apps built for the strip. While the app runs, the panel just works:
   (the last few things you copied — tap to copy again), **Now Playing**,
   **Weather** (conditions plus the next hours), **World clocks**, a **Focus**
   timer, **Devices** (connected Bluetooth gear and its charge), **Quick
-  actions** (Boost, keep awake, dark mode, screenshot, lock, sleep display) and
+  actions** (Boost, keep awake, dark mode, screenshot, lock, sleep display),
   **T3 Code** (threads waiting on you, from this Mac and any paired T3 Code
-  server; tap one to open it).
+  server; tap one to open it) and **Slack** (unread mentions and DMs per
+  workspace, read from the Slack app with no token; tap one to open it).
   Tiles come in small, wide, tall and large sizes; hold the board (or More → Edit dashboard)
   to drag, resize, remove, or add from the tile gallery — your board persists.
   Tap a tile for its **console**, a full-width panel you can act from:

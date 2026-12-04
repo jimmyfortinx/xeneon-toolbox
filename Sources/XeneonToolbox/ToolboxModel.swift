@@ -73,6 +73,7 @@ final class ToolboxModel: ObservableObject {
     let runningApps = RunningAppsMonitor()
     let clipboard = ClipboardStore()
     let t3Threads = T3ThreadsService()
+    let slack = SlackUnreadsService()
     let dashboardCommands = DashboardCommands()
     let canControlBacklight = Backlight.isAvailable
     @Published var brightness: Int = 90          // Edge backlight 0–100 (DDC)

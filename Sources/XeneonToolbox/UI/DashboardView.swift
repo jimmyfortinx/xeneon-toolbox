@@ -226,6 +226,7 @@ struct DashboardView: View {
         case .devices: DevicesTile(devices: model.bluetooth, size: size)
         case .quickActions: QuickActionsTile(model: model, keepAwake: model.keepAwake, size: size)
         case .t3Threads: T3ThreadsTile(service: model.t3Threads, size: size)
+        case .slack: SlackTile(service: model.slack, size: size)
         }
     }
 
