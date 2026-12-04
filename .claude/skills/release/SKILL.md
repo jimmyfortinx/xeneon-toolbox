@@ -43,7 +43,7 @@ Edit `scripts/make-app.sh`:
 ## 3. Build, sign, notarize
 
 ```bash
-./scripts/make-app.sh                       # release build + bundle (ad-hoc signed)
+./scripts/make-app.sh                       # release build + bundle (local signature, replaced below)
 APPLE_ID=… APPLE_APP_SPECIFIC_PASSWORD=… APPLE_TEAM_ID=… ./scripts/notarize-release.sh
 ```
 `notarize-release.sh` Developer-ID signs (hardened runtime + entitlements), notarizes,

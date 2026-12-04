@@ -8,6 +8,13 @@ APP="XeneonToolbox.app"
 BIN_NAME="XeneonToolbox"
 BUILD_DIR=".build/release"
 
+# SwiftUI macros and XCTest need a full Xcode toolchain; the Command Line Tools
+# alone fail to build. Use Xcode.app when xcode-select points at the CLT.
+if [ -z "${DEVELOPER_DIR:-}" ] && [[ "$(xcode-select -p 2>/dev/null)" == *CommandLineTools* ]] \
+   && [ -d /Applications/Xcode.app/Contents/Developer ]; then
+  export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+fi
+
 echo "Building release…"
 swift build -c release
 
@@ -65,8 +72,45 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Stable ad-hoc signature so TCC (Input Monitoring / Accessibility) grants stick.
-codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
+# Sign with a real identity so TCC (Input Monitoring / Accessibility) grants
+# survive rebuilds. TCC matches the app by its designated requirement: with a
+# certificate it is "bundle id + certificate", the same on every build. An
+# ad-hoc signature (-) only has the cdhash, which changes on every build, so
+# macOS treats each build as a new app and drops the grants.
+#
+# LOCAL_SIGN_IDENTITY picks the identity (name or SHA-1 from
+# `security find-identity -v -p codesigning`); "-" forces ad-hoc. When unset,
+# the first "Apple Development" identity is used, then "Developer ID Application".
+# Release builds are re-signed by notarize-release.sh, so this only matters locally.
+pick_identity() {
+  local ids
+  ids="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+  for KIND in "Apple Development" "Developer ID Application"; do
+    # Use the SHA-1: several certificates often share the same name.
+    local sha
+    sha="$(printf '%s\n' "$ids" | awk -v k="\"$KIND" 'index($0, k) && !found++ { print $2 }')"
+    [ -n "$sha" ] && { echo "$sha"; return; }
+  done
+}
+IDENTITY="${LOCAL_SIGN_IDENTITY:-$(pick_identity)}"
+if [ -z "$IDENTITY" ]; then
+  IDENTITY="-"
+  echo "⚠️  No code-signing identity found: signing ad-hoc." >&2
+  echo "⚠️  macOS will ask again for Input Monitoring + Accessibility after every build." >&2
+  echo "⚠️  Fix: sign in to Xcode with an Apple ID (Settings → Accounts → Manage" >&2
+  echo "⚠️  Certificates → Apple Development), or set LOCAL_SIGN_IDENTITY." >&2
+elif [ "$IDENTITY" = "-" ]; then
+  echo "⚠️  LOCAL_SIGN_IDENTITY=- : signing ad-hoc, TCC grants will not survive rebuilds." >&2
+fi
+# Sign inner code (the bundled m1ddc helper) before the outer bundle.
+if [ -f "$APP/Contents/Resources/m1ddc" ]; then
+  codesign --force --sign "$IDENTITY" "$APP/Contents/Resources/m1ddc"
+fi
+codesign --force --sign "$IDENTITY" "$APP"
+codesign --verify --strict "$APP"
+AUTHORITY="$(codesign -dvv "$APP" 2>&1 | awk -F= '/^Authority=/ && !found++ { print $2 }')"
+echo "Signed with: ${AUTHORITY:-ad-hoc}"
+echo "  $(codesign -d -r- "$APP" 2>&1 | grep 'designated =>' | sed 's/^# //')"
 
 echo "Built $APP"
 echo "Move it to /Applications, then grant Input Monitoring + Accessibility in"
