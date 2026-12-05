@@ -74,6 +74,7 @@ final class ToolboxModel: ObservableObject {
     let clipboard = ClipboardStore()
     let t3Threads = T3ThreadsService()
     let slack = SlackUnreadsService()
+    let mail = MailService()
     let dashboardCommands = DashboardCommands()
     let canControlBacklight = Backlight.isAvailable
     @Published var brightness: Int = 90          // Edge backlight 0–100 (DDC)
@@ -792,6 +793,7 @@ final class ToolboxModel: ObservableObject {
         runningApps.start()
         clipboard.start()
         if dashboardLayout.board.contains(where: { $0.tile == .t3Threads }) { t3Threads.start() }
+        if dashboardLayout.board.contains(where: { $0.tile == .mail }) { mail.start() }
         // Dev hooks: leave the digitizer alone (another instance may hold it), or
         // just look active for screenshots.
         let env = ProcessInfo.processInfo.environment

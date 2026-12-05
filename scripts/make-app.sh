@@ -64,7 +64,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSSpeechRecognitionUsageDescription</key><string>Xeneon Toolbox transcribes your voice on-device to send commands to the assistant.</string>
     <key>NSLocationUsageDescription</key><string>Xeneon Toolbox uses your approximate location to show local weather on the dashboard and ambient screen.</string>
     <key>NSLocationWhenInUseUsageDescription</key><string>Xeneon Toolbox uses your approximate location to show local weather and nearby Wi-Fi network names.</string>
-    <key>NSAppleEventsUsageDescription</key><string>Xeneon Toolbox controls Music/Spotify playback, system volume, and appearance via Apple Events.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Xeneon Toolbox controls Music/Spotify playback, system volume, and appearance, and reads your unread mail from Apple Mail, via Apple Events.</string>
     <key>NSBluetoothAlwaysUsageDescription</key><string>Xeneon Toolbox lists your paired Bluetooth devices so you can connect or disconnect them from the Control Centre.</string>
     <key>NSCalendarsUsageDescription</key><string>Xeneon Toolbox shows your next calendar event on the ambient screen.</string>
     <key>NSCalendarsFullAccessUsageDescription</key><string>Xeneon Toolbox shows your next calendar event on the ambient screen.</string>
