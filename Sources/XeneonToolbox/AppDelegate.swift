@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var devMode = false
     private var badge: BadgeController?
     private var badgeSub: AnyCancellable?
+    private var statusBar: StatusBarController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         CrashReporter.install()
@@ -123,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.placeWindow()               // hide at the start, place at the end
             self?.model.refreshTouchDisplay() // touches map onto the screen the kiosk ends up on
         }
+        statusBar = StatusBarController(model: model)
         model.reconcileSharpScreen()
         placeWindow()
         NSApp.activate(ignoringOtherApps: true)
@@ -145,8 +147,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self, selector: #selector(screenParametersChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
 
-        // Closing OUR window (the titled no-Edge mode has a close button) quits the
-        // app — the panel-safe replacement for terminate-after-last-window-closed.
+        // Closing OUR window (the titled dev-mode window has a close button) quits
+        // the app — the panel-safe replacement for terminate-after-last-window-closed.
         NotificationCenter.default.addObserver(
             self, selector: #selector(mainWindowClosed),
             name: NSWindow.willCloseNotification, object: win)
@@ -159,7 +161,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         badgeSub = model.$hiddenToBadge
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] hidden in self?.applyBadgeState(hidden) }
+            .sink { [weak self] hidden in
+                self?.applyBadgeState(hidden)
+                self?.statusBar?.refresh()
+            }
 
         // Dev hook: exercise hide-to-badge headlessly (hide 2s after launch).
         if ProcessInfo.processInfo.environment["XENEON_TEST_BADGE"] != nil {
@@ -197,9 +202,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Positions the main window. With the Edge connected it becomes a borderless
     /// kiosk covering the panel, above the menu bar so Esc/⌘ gestures can't exit
-    /// (and so they reach the page). Without the Edge it stays a normal, movable,
-    /// closable window on the main display — never an untitled cover with no way to
-    /// move or quit it.
+    /// (and so they reach the page). Without the Edge the window is hidden: the
+    /// menu bar item says the panel is gone, and the kiosk comes back on replug.
     private func placeWindow() {
         guard let win = window else { return }
         win.externalEdgePan?.cancel()
@@ -254,25 +258,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             stopYieldWatch()
             startEdgeSearch()
-            // No Edge connected: restore a normal titled window centered on the main
-            // display, with a visible title and a close button, so it can always be
-            // moved and quit. It re-pins to the Edge automatically once it appears.
+            // No Edge (e.g. the laptop left its dock): hide everything and wait in
+            // the menu bar. The edge search re-pins the kiosk once the panel is back.
             NSApp.presentationOptions = []
-            win.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView, .nonactivatingPanel]
-            win.becomesKeyOnlyIfNeeded = false
-            win.isFloatingPanel = false
-            win.collectionBehavior = [.managed]
-            win.level = .normal
-            win.titleVisibility = .visible
-            win.title = "Xeneon Toolbox — connect the Xeneon Edge"
-            let size = NSSize(width: 1280, height: 360)
-            let area = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-            let origin = NSPoint(x: area.midX - size.width / 2, y: area.midY - size.height / 2)
-            win.setFrame(NSRect(origin: origin, size: size), display: true)
-            win.makeKeyAndOrderFront(nil)
+            win.orderOut(nil)
+            badge?.hide()
         }
         model.edgePresent = devMode || EdgeScreen.isPresent
         model.refreshDisplayIssue()
+        statusBar?.refresh()
     }
 
     @objc private func screenParametersChanged(_ note: Notification) {
@@ -388,12 +382,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func applyBadgeState(_ hidden: Bool) {
         guard let win = window, !devMode else { return }
         if hidden {
-            if let screen = edgeScreen() ?? win.screen ?? NSScreen.main { badge?.show(on: screen) }
+            // No panel: nothing to show; placeWindow() brings the badge back on replug.
+            if let screen = edgeScreen() { badge?.show(on: screen) }
             win.orderOut(nil)
         } else {
             badge?.hide()
-            // Mid sharp-text transition: placeWindow() shows it once settled.
-            if !model.sharpScreen.isSettling { win.orderFrontRegardless() }
+            // Mid sharp-text transition or no panel: placeWindow() shows it later.
+            if !model.sharpScreen.isSettling, edgeScreen() != nil { win.orderFrontRegardless() }
         }
     }
 

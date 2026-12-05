@@ -9,9 +9,6 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if !model.edgePresent {
-                NoEdgeView { NSApplication.shared.terminate(nil) }
-            } else {
             switch model.displayMode {
             case .full: fullUI
             case .minimal:
@@ -21,7 +18,6 @@ struct RootView: View {
                     .contentShape(Rectangle()).onTapGesture { model.setDisplay(.full) }
             case .sleep:
                 SleepView().contentShape(Rectangle()).onTapGesture { model.setDisplay(.full) }
-            }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

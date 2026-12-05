@@ -49,6 +49,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
+    <!-- No Dock icon: the app lives on the Edge and in the menu bar. -->
+    <key>LSUIElement</key><true/>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <!-- Allow plain-HTTP connections to user-configured local model servers
          (LM Studio / Ollama on localhost or a LAN IP). ATS otherwise blocks
