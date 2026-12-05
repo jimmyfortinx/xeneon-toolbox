@@ -23,6 +23,8 @@ struct SlackTile: View {
                 Spacer(minLength: 14).frame(maxHeight: 14)
                 if service.status == .ready, !service.workspaces.isEmpty {
                     rows
+                } else if service.status == .blocked {
+                    accessHelp.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     placeholder.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -121,6 +123,28 @@ struct SlackTile: View {
         .onTapGesture { if service.status == .ready || service.status == .notInstalled { service.openSlack() } }
     }
 
+    /// macOS protects other apps' data. Full Disk Access is the one switch
+    /// that covers it, and the tile recovers on its own once it is on.
+    private var accessHelp: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "lock.shield").font(.system(size: 26)).foregroundStyle(Theme.textFaint)
+            Text("macOS blocks access to Slack's data").font(.deck(14, .semibold)).foregroundStyle(Theme.textSecondary)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Button { service.openFullDiskAccessSettings() } label: {
+                Label("Open Full Disk Access", systemImage: "arrow.up.forward.app")
+                    .font(.deck(13, .semibold)).foregroundStyle(Theme.textPrimary)
+                    .padding(.horizontal, 14).frame(height: 40)
+                    .background(Capsule().fill(Self.accent.opacity(0.18)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.pressable)
+            Text("Turn on Xeneon Toolbox in the list. This tile updates by itself.")
+                .font(.deck(11, .medium)).foregroundStyle(Theme.textFaint)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 8)
+    }
+
     private var placeholderSymbol: String {
         switch service.status {
         case .blocked: return "lock"
@@ -134,7 +158,7 @@ struct SlackTile: View {
         case .loading: return "Reading Slack…"
         case .ready: return "Sign in to Slack to see your workspaces"
         case .notInstalled: return "Install and open the Slack app"
-        case .blocked: return "Allow Xeneon Toolbox to read Slack's data in System Settings › Privacy & Security"
+        case .blocked: return "macOS blocks access to Slack's data"
         case .unreadable: return "Slack changed its data format. Update Xeneon Toolbox."
         }
     }

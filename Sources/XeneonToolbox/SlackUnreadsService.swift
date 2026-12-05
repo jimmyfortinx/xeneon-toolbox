@@ -54,6 +54,14 @@ final class SlackUnreadsService: ObservableObject {
         NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
     }
 
+    /// Slack's data sits in its app container, which macOS guards. Full Disk
+    /// Access lifts that guard; the poll picks the file up once it is on.
+    func openFullDiskAccessSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
     private func refresh() {
         slackRunning = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty
         let fm = FileManager.default
