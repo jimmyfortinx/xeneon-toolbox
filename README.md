@@ -323,6 +323,12 @@ and drags land exactly where you touch.
   drag** for sliders. Whole-screen **edge swipes** exit fullscreen or drop to the
   ambient view.
 
+If **Touchscreen Gestures** drives the Edge, Toolbox uses its drags and scroll
+events for edge gestures. Swipe inward from a side to switch pages, or use the
+top and bottom edges for the ambient screen, Control Centre and fullscreen.
+If a quick swipe doesn't reach Toolbox from the edge, hold a finger briefly
+before moving to start a drag.
+
 The logic that can be tested without hardware — coordinate mapping, the gesture
 state machine, HID decoding — is covered by unit tests.
 

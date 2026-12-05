@@ -110,7 +110,7 @@ final class ToolboxModel: ObservableObject {
     @Published var displayMode: DisplayMode = .minimal   // ambient default; tap to wake to full
     @Published var fullscreen = false {                  // hide the nav rail; page fills the panel
         didSet {
-            // The coach marks teach our driver's gestures; they don't exist under Touchscreen Gestures.
+            // The coach marks describe the built-in driver's gesture behavior.
             if fullscreen, !oldValue, !fsTutorialSeen, !touchHandledExternally { showFsTutorial = true }
         }
     }
@@ -591,6 +591,44 @@ final class ToolboxModel: ObservableObject {
         }
     }
 
+    func allowsExternalEdgePan(_ edge: ExternalEdgePan.Edge) -> Bool {
+        guard touchHandledExternally, edgePresent, !hiddenToBadge, !reordering,
+              !showSettings, !showRailMenu, !showAgenda, !showNowPlayingFull, !showBoost,
+              crashPrompt == nil, displayIssue == nil, !showFsTutorial, displayMode != .sleep else { return false }
+        if gestures.controlExt > 0 { return edge == .bottom }
+        switch edge {
+        case .top, .left, .right: return displayMode == .full
+        case .topRight: return true
+        case .bottom: return displayMode == .minimal || fullscreen
+        }
+    }
+
+    func handleExternalEdgePan(_ edge: ExternalEdgePan.Edge, fraction: Double, phase: EdgePhase) {
+        switch edge {
+        case .top: handleShadePull(fraction, phase)
+        case .topRight: handleControlPull(fraction, phase)
+        case .bottom: handleBottomPull(fraction, phase)
+        case .left, .right:
+            if phase == .ended { handleSwipeApp(edge == .right) }
+        }
+    }
+
+    func cancelExternalEdgePan(_ edge: ExternalEdgePan.Edge) {
+        switch edge {
+        case .top: gestures.pullFrac = nil
+        case .topRight: gestures.controlExt = 0
+        case .bottom:
+            if closingControl { gestures.controlExt = 1 }
+            if dismissing {
+                gestures.pullFrac = nil
+                setDisplay(.minimal)
+            }
+            closingControl = false
+            dismissing = false
+        case .left, .right: break
+        }
+    }
+
     /// Swipe in from a side edge to flip to the previous/next app. From the
     /// normal full UI this also enters fullscreen — the swipe reads as "give me
     /// the immersive app view", matching the fullscreen gesture language.
@@ -848,6 +886,8 @@ final class ToolboxModel: ObservableObject {
 
     func toggleTouch() { touchOn ? stopTouch() : startTouch() }
 
+    private var reordering = false
+
     /// While a grid is in edit mode, the driver must treat ANY single-finger move
     /// as a mouse drag — its default classification turns vertical/diagonal moves
     /// into scroll events with no press, which makes 2-D drag-to-reorder
@@ -855,6 +895,7 @@ final class ToolboxModel: ObservableObject {
     /// Mode changes also flush any held press so a missed touch-up can never
     /// leave the panel with a phantom button down (everything reads as dead).
     func setReorderDragging(_ on: Bool) {
+        reordering = on
         touch.dragAnywhereEnabled = on
         touch.flushPointer()
     }

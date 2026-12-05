@@ -11,6 +11,14 @@ import XeneonTouchDriver
 /// keyboard (a text field) pulls focus, at which point `becomeKey` brings the app
 /// forward so typing actually lands.
 final class KeyableWindow: NSPanel {
+    var externalEdgePan: ExternalEdgePan?
+
+    override func sendEvent(_ event: NSEvent) {
+        if externalEdgePan?.handle(event, forward: forwardEvent) != true { forwardEvent(event) }
+    }
+
+    private func forwardEvent(_ event: NSEvent) { super.sendEvent(event) }
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 
@@ -108,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // a full layout pass, and AppKit asked for them on every display frame.
         host.sizingOptions = []
         win.contentView = host
+        win.externalEdgePan = ExternalEdgePan(model: model)
         self.window = win
 
         model.sharpScreen.onSettlingChanged = { [weak self] in
@@ -193,6 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// move or quit it.
     private func placeWindow() {
         guard let win = window else { return }
+        win.externalEdgePan?.cancel()
 
         if devMode {
             stopYieldWatch()
