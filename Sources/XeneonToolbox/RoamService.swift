@@ -7,9 +7,11 @@ import ToolboxKit
 /// app, so it is first asked to expose its page (`AXManualAccessibility`);
 /// then the floor map's labels say which room you are in and who sits where,
 /// and the toolbar's mic button says whether you are muted. One read walks
-/// about 850 elements in ~50 ms, off the main thread, every 3 s while the
-/// tile is on screen. Muting and joining press Roam's own buttons, so Roam
-/// stays the one source of truth.
+/// about 850 elements in ~50 ms, off the main thread. Roam's accessibility
+/// notifications (a room label's count or the mic button's title changing,
+/// a video room's window opening) trigger a read within ~150 ms, so muting
+/// or changing rooms shows at once; a slow poll covers anything they miss. Muting and joining
+/// press Roam's own buttons, so Roam stays the one source of truth.
 @MainActor
 final class RoamService: ObservableObject {
     enum Status: Equatable {
@@ -32,7 +34,10 @@ final class RoamService: ObservableObject {
     }
 
     nonisolated static let bundleID = "inc.wonder.roam"
-    private static let refreshInterval: TimeInterval = 3
+    /// Fallback poll; notifications do the fast path.
+    private static let refreshInterval: TimeInterval = 10
+    /// Coalesces a burst of notifications into one read.
+    private static let eventDelay: TimeInterval = 0.15
     private static let quickRoomsKey = "dashboard.roam.quickRooms"
 
     @Published private(set) var status: Status = .loading
@@ -45,6 +50,10 @@ final class RoamService: ObservableObject {
     private var timer: Timer?
     private let reader = RoamWindowReader()
     private var readInFlight = false
+    /// A notification arrived during a read: read again when it ends.
+    private var readAgain = false
+    private var eventRefresh: DispatchWorkItem?
+    private var observer: RoamEventObserver?
 
     var quickRooms: [QuickRoom] {
         var keys: [String] = []
@@ -73,6 +82,30 @@ final class RoamService: ObservableObject {
     func stop() {
         timer?.invalidate()
         timer = nil
+        observer = nil
+        eventRefresh?.cancel()
+        eventRefresh = nil
+    }
+
+    /// Called for each accessibility notification from Roam.
+    private func roamChanged() {
+        guard timer != nil, eventRefresh == nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                self?.eventRefresh = nil
+                self?.refresh()
+            }
+        }
+        eventRefresh = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.eventDelay, execute: work)
+    }
+
+    /// (Re)attaches the observer when Roam starts or restarts.
+    private func observe(_ pid: pid_t) {
+        guard timer != nil, observer?.pid != pid else { return }
+        observer = RoamEventObserver(pid: pid) { [weak self] in
+            MainActor.assumeIsolated { self?.roamChanged() }
+        }
     }
 
     /// One read, for Settings to list the floor's rooms while the tile is away.
@@ -128,13 +161,22 @@ final class RoamService: ObservableObject {
             set(.needsAccessibility, nil, [])
             return
         }
-        guard !readInFlight else { return }
+        guard !readInFlight else {
+            readAgain = true
+            return
+        }
         readInFlight = true
         let fallbackName = NSFullUserName()
         reader.read(pid: app.processIdentifier) { [weak self] snapshot in
             Task { @MainActor in
                 guard let self else { return }
                 self.readInFlight = false
+                // The first read turns on Roam's accessibility tree; observe after it.
+                self.observe(app.processIdentifier)
+                if self.readAgain {
+                    self.readAgain = false
+                    self.roamChanged()
+                }
                 guard let snapshot else {
                     self.set(.noWindow, nil, [])
                     return
@@ -164,6 +206,53 @@ final class RoamService: ObservableObject {
     }
 }
 
+/// Listens to Roam's accessibility notifications on the main run loop and
+/// calls `onChange` for each one. Stops listening when released.
+private final class RoamEventObserver {
+    let pid: pid_t
+    private var observer: AXObserver?
+    private let app: AXUIElement
+    private let box: Box
+
+    private final class Box {
+        let onChange: () -> Void
+        init(_ onChange: @escaping () -> Void) { self.onChange = onChange }
+    }
+
+    /// Measured on Roam 241: a room label's count and the mic button's
+    /// title both change through AXTitleChanged; a video room's window comes
+    /// and goes with the window notifications. AXCreated/AXUIElementDestroyed
+    /// are left out: Roam recreates a hidden window every 18 s.
+    private static let notifications = [
+        "AXTitleChanged", "AXWindowCreated", "AXFocusedWindowChanged",
+    ]
+
+    init?(pid: pid_t, onChange: @escaping () -> Void) {
+        self.pid = pid
+        app = AXUIElementCreateApplication(pid)
+        box = Box(onChange)
+        var created: AXObserver?
+        let callback: AXObserverCallback = { _, _, _, refcon in
+            guard let refcon else { return }
+            Unmanaged<Box>.fromOpaque(refcon).takeUnretainedValue().onChange()
+        }
+        guard AXObserverCreate(pid, callback, &created) == .success, let created else { return nil }
+        AXUIElementSetMessagingTimeout(app, 1.0)
+        let refcon = Unmanaged.passUnretained(box).toOpaque()
+        for name in Self.notifications {
+            AXObserverAddNotification(created, app, name as CFString, refcon)
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .commonModes)
+        observer = created
+    }
+
+    deinit {
+        guard let observer else { return }
+        for name in Self.notifications { AXObserverRemoveNotification(observer, app, name as CFString) }
+        CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+    }
+}
+
 /// Walks Roam's accessibility tree on its own queue. AX calls block until the
 /// other app answers, so they never run on the main thread.
 private final class RoamWindowReader: @unchecked Sendable {
@@ -189,14 +278,19 @@ private final class RoamWindowReader: @unchecked Sendable {
                 AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
                 enabledPid = pid
             }
-            guard let window = Self.mainWindow(of: app) else {
+            let windows = Self.windows(of: app)
+            guard let window = windows.first else {
                 micButton = nil
                 roomButtons = [:]
                 completion(nil)
                 return
             }
+            // The floor map lives in the main window. A video room opens its
+            // own window ("DSM — Roam"); its toolbar may hold the mic instead.
             var walk = Walk()
-            walk.visit(window, depth: 0, inToolbar: false, room: nil)
+            for (index, w) in windows.enumerated() where index == 0 || walk.micTitle == nil {
+                walk.visit(w, depth: 0, inToolbar: false, room: nil)
+            }
             micButton = walk.micButton
             roomButtons = walk.roomButtons
             completion(RoamWindowSnapshot(
@@ -222,12 +316,16 @@ private final class RoamWindowReader: @unchecked Sendable {
         }
     }
 
-    private static func mainWindow(of app: AXUIElement) -> AXUIElement? {
+    /// Roam's windows, main window first. The main window is titled
+    /// "<Floor> — <Org> - Roam" (or just "Roam" while it loads); a video
+    /// room's window is "<Room> — Roam", with an em dash.
+    private static func windows(of app: AXUIElement) -> [AXUIElement] {
         var value: AnyObject?
         guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement], !windows.isEmpty else { return nil }
-        // The main window's title ends in "- Roam"; side panels and popovers don't.
-        return windows.first { (string($0, kAXTitleAttribute) ?? "").hasSuffix("Roam") } ?? windows.first
+              let windows = value as? [AXUIElement], !windows.isEmpty else { return [] }
+        let titles = windows.map { string($0, kAXTitleAttribute) ?? "" }
+        let main = titles.firstIndex { $0.hasSuffix(" - Roam") } ?? titles.firstIndex { $0 == "Roam" } ?? 0
+        return [windows[main]] + windows.enumerated().filter { $0.offset != main }.map(\.element)
     }
 
     private static func string(_ element: AXUIElement, _ attribute: String) -> String? {
