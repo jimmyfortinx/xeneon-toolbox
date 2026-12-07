@@ -85,7 +85,7 @@ enum DashTile: String, CaseIterable, Codable, Identifiable {
         case .devices: return "Connected Bluetooth devices and their charge."
         case .quickActions: return "Keep awake, dark mode, screenshot, lock and more."
         case .t3Threads: return "T3 Code threads that need you. Tap one to open it."
-        case .slack: return "Unread Slack mentions and DMs per workspace. No setup."
+        case .slack: return "The Slack messages you missed, mentions first, with a preview. No setup."
         case .mail: return "Your Apple Mail inbox, newest first. Tap a message to open it."
         case .roam: return "Your Roam room, your mic, and your quick rooms. Tap a room to join it."
         case .linearReviews: return "Pull requests waiting on your review in Linear, with your saved filter."

@@ -58,8 +58,11 @@ apps built for the strip. While the app runs, the panel just works:
   timer, **Devices** (connected Bluetooth gear and its charge), **Quick
   actions** (Boost, keep awake, dark mode, screenshot, lock, sleep display),
   **T3 Code** (threads waiting on you, from this Mac and any paired T3 Code
-  server; tap one to open it), **Slack** (unread mentions and DMs per
-  workspace, read from the Slack app with no token; tap one to open it),
+  server; tap one to open it), **Slack** (the messages you missed, as
+  Slack's Activity counts them: mentions of you or your groups first, then
+  newest first, with a two-line preview and live updates. It uses the Slack
+  app's session with no token; macOS asks once for the keychain. Tap one to
+  open it),
   **Mail** (your Apple Mail inbox across every account, newest first, unread
   marked; tap one to open it in Gmail or Mail. The tile keeps Mail running in
   the background), **Roam** (the room you are in, who is with you, and
