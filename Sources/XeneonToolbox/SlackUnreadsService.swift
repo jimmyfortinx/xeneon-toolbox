@@ -65,11 +65,13 @@ final class SlackUnreadsService: ObservableObject {
     private func refresh() {
         slackRunning = !NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).isEmpty
         let fm = FileManager.default
-        guard let url = files.first(where: { fm.fileExists(atPath: $0.path) }) else {
+        let existing = files.filter { fm.fileExists(atPath: $0.path) }
+        let modifiedDate = { (url: URL) in (try? fm.attributesOfItem(atPath: url.path)[.modificationDate] as? Date) ?? nil }
+        guard let url = SlackDesktopState.liveFile(among: existing, modified: modifiedDate) else {
             set(.notInstalled, [])
             return
         }
-        let modified = (try? fm.attributesOfItem(atPath: url.path)[.modificationDate] as? Date) ?? nil
+        let modified = modifiedDate(url)
         if let modified, let last = lastRead, last.url == url, last.modified == modified, status == .ready { return }
         do {
             let data = try Data(contentsOf: url)

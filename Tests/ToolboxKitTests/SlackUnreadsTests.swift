@@ -46,7 +46,23 @@ final class SlackUnreadsTests: XCTestCase {
         XCTAssertTrue(list.isEmpty)
     }
 
-    func testLooksInAppStoreContainerFirst() {
+    func testReadsTheMostRecentlyModifiedStateFile() {
+        let stale = URL(fileURLWithPath: "/appstore/root-state.json")
+        let live = URL(fileURLWithPath: "/direct/root-state.json")
+        let dates = [stale: Date(timeIntervalSince1970: 1_683_500_000), live: Date(timeIntervalSince1970: 1_796_000_000)]
+        XCTAssertEqual(SlackDesktopState.liveFile(among: [stale, live], modified: { dates[$0] }), live)
+        XCTAssertEqual(SlackDesktopState.liveFile(among: [live, stale], modified: { dates[$0] }), live)
+    }
+
+    func testStateFileWithUnknownDateLosesToADatedOne() {
+        let undated = URL(fileURLWithPath: "/appstore/root-state.json")
+        let dated = URL(fileURLWithPath: "/direct/root-state.json")
+        XCTAssertEqual(SlackDesktopState.liveFile(among: [undated, dated], modified: { $0 == dated ? Date() : nil }), dated)
+        XCTAssertEqual(SlackDesktopState.liveFile(among: [undated], modified: { _ in nil }), undated)
+        XCTAssertNil(SlackDesktopState.liveFile(among: [], modified: { _ in nil }))
+    }
+
+    func testListsAppStoreContainerThenSlackComBuild() {
         let files = SlackDesktopState.candidateFiles(home: URL(fileURLWithPath: "/Users/me"))
         XCTAssertEqual(files.map(\.path), [
             "/Users/me/Library/Containers/com.tinyspeck.slackmacgap/Data/Library/Application Support/Slack/storage/root-state.json",

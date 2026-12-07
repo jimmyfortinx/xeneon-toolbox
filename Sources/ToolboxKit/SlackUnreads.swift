@@ -24,12 +24,26 @@ public struct SlackWorkspaceUnreads: Equatable, Identifiable, Sendable {
 }
 
 public enum SlackDesktopState {
-    /// Where the state file lives: the Mac App Store build (sandboxed) first,
+    /// Where the state file can live: the Mac App Store build (sandboxed),
     /// then the build downloaded from slack.com.
     public static func candidateFiles(home: URL) -> [URL] {
         let appStore = home.appendingPathComponent("Library/Containers/com.tinyspeck.slackmacgap/Data/Library/Application Support/Slack")
         let direct = home.appendingPathComponent("Library/Application Support/Slack")
         return [appStore, direct].map { $0.appendingPathComponent("storage/root-state.json") }
+    }
+
+    /// The state file to read among the candidates that exist: the most
+    /// recently modified one. An old install can leave a stale file behind
+    /// (an App Store build replaced by the slack.com build, or the reverse),
+    /// so the first existing path is not always the live one. A file whose
+    /// date is unknown counts as the oldest; ties keep the candidate order.
+    public static func liveFile(among existing: [URL], modified: (URL) -> Date?) -> URL? {
+        var best: (url: URL, date: Date)?
+        for url in existing {
+            let date = modified(url) ?? .distantPast
+            if best == nil || date > best!.date { best = (url, date) }
+        }
+        return best?.url
     }
 
     /// The workspaces in Slack's sidebar order, or nil when the file is not
