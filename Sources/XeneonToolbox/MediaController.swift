@@ -61,6 +61,18 @@ final class MediaController: ObservableObject {
                                               "com.apple.iTunes.playerInfo"]
     private static let safetyPoll: TimeInterval = 20
 
+    /// A fixed paused track with square artwork, for off-screen renders
+    /// (XENEON_NOW_PLAYING). Call it instead of `start()`.
+    func showDemo() {
+        let art = NSImage(size: NSSize(width: 640, height: 640), flipped: false) { rect in
+            NSGradient(colors: [.systemTeal, .systemIndigo])?.draw(in: rect, angle: 45)
+            return true
+        }
+        nowPlaying = NowPlaying(source: .spotify, title: "Demo Track", artist: "Demo Artist", album: "Demo Album",
+                                duration: 187, elapsed: 99, rate: 0, asOf: Date(), artworkURL: nil, artwork: art)
+        available = true
+    }
+
     func start() {
         guard !started else { return }
         started = true

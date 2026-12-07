@@ -105,7 +105,8 @@ func albumArt(_ np: NowPlaying, side: CGFloat, corner: CGFloat) -> some View {
 
 /// Full-screen now-playing: big artwork with a blurred backdrop of the same art,
 /// wide scrubber, and large transport — for the always-on media display. Opened
-/// by tapping the now-playing artwork.
+/// by tapping the now-playing artwork; closed by the chevron, a tap on the
+/// backdrop, or a pull down from the top edge (see ToolboxModel).
 struct NowPlayingFullView: View {
     @ObservedObject var media: MediaController
     var onClose: () -> Void
@@ -126,16 +127,23 @@ struct NowPlayingFullView: View {
         }
     }
 
+    /// The art goes in an overlay, not a ZStack: filled to the wide panel, square
+    /// art is as tall as the panel is wide, and as a ZStack child that size became
+    /// the whole view's, which pushed the close button far above the screen.
+    /// Tapping the backdrop closes the player, like any other modal.
     private func backdrop(_ np: NowPlaying) -> some View {
-        ZStack {
-            Color.black
-            if let art = np.artwork {
-                Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
-                    .blur(radius: 80).opacity(0.5).saturation(1.4)
+        Color.black
+            .overlay {
+                if let art = np.artwork {
+                    Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
+                        .blur(radius: 80).opacity(0.5).saturation(1.4)
+                }
             }
-            LinearGradient(colors: [.black.opacity(0.35), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
-        }
-        .ignoresSafeArea()
+            .overlay(LinearGradient(colors: [.black.opacity(0.35), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom))
+            .clipped()
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onClose)
+            .ignoresSafeArea()
     }
 
     private func content(_ np: NowPlaying) -> some View {

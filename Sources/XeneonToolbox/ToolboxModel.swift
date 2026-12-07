@@ -596,8 +596,10 @@ final class ToolboxModel: ObservableObject {
 
     func allowsExternalEdgePan(_ edge: ExternalEdgePan.Edge) -> Bool {
         guard touchHandledExternally, edgePresent, !hiddenToBadge, !reordering,
-              !showSettings, !showRailMenu, !showAgenda, !showNowPlayingFull, !showBoost,
+              !showSettings, !showRailMenu, !showAgenda, !showBoost,
               crashPrompt == nil, displayIssue == nil, !showFsTutorial, displayMode != .sleep else { return false }
+        // The full-screen player only takes a pull down from the top, which closes it.
+        if showNowPlayingFull { return edge == .top || edge == .topRight }
         if gestures.controlExt > 0 { return edge == .bottom }
         switch edge {
         case .top, .left, .right: return displayMode == .full
@@ -654,6 +656,7 @@ final class ToolboxModel: ObservableObject {
     /// Pull down from the top edge (in full) to drag the minimal screen into view —
     /// its bottom tracks the finger. Release past the threshold drops to it.
     private func handleShadePull(_ fraction: Double, _ phase: EdgePhase) {
+        if closeNowPlayingByPull(fraction, phase) { return }
         guard !hiddenToBadge, displayMode == .full, !dismissing else { return }
         switch phase {
         case .began, .changed: gestures.pullFrac = fraction
@@ -664,11 +667,23 @@ final class ToolboxModel: ObservableObject {
     /// Pull down from the top-right edge to bring the control centre down; release
     /// past the threshold latches it open, otherwise it retracts.
     private func handleControlPull(_ fraction: Double, _ phase: EdgePhase) {
+        if closeNowPlayingByPull(fraction, phase) { return }
         guard !hiddenToBadge, displayMode != .sleep else { return }
         switch phase {
         case .began, .changed: gestures.controlExt = controlExtent(fraction)
         case .ended: withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { gestures.controlExt = fraction > 0.3 ? 1 : 0 }
         }
+    }
+
+    /// While the full-screen player is open, a pull down from anywhere along the
+    /// top edge closes it instead of dragging the shade or the control centre in
+    /// underneath. Returns true when it took the pull.
+    private func closeNowPlayingByPull(_ fraction: Double, _ phase: EdgePhase) -> Bool {
+        guard showNowPlayingFull else { return false }
+        if phase == .ended, fraction > 0.25 {
+            withAnimation(Motion.standard) { showNowPlayingFull = false }
+        }
+        return true
     }
 
     func closeControlCenter() {
@@ -761,6 +776,7 @@ final class ToolboxModel: ObservableObject {
             displayMode = .full; fullscreen = true; showFsTutorial = true
         }
         if ProcessInfo.processInfo.environment["XENEON_AGENDA"] != nil { showAgenda = true }
+        if ProcessInfo.processInfo.environment["XENEON_NOW_PLAYING"] != nil { media.showDemo(); showNowPlayingFull = true }
         if let name = ProcessInfo.processInfo.environment["XENEON_SURFACE"] {
             displayMode = .full; route = .surfaces; surface = Surface(rawValue: name)
         }

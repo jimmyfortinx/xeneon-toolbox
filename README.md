@@ -113,7 +113,8 @@ apps built for the strip. While the app runs, the panel just works:
 - **Now Playing** — control whatever's playing in Spotify or Music: artwork, a
   scrubbable progress bar, and play/skip — on the dashboard and the ambient
   screen. Tap the artwork for a **full-screen player** with big album art and a
-  colour-matched blurred backdrop.
+  colour-matched blurred backdrop. Tap the backdrop, the chevron or pull down
+  from the top edge to close it.
 - **Never steals focus** — tap the Edge while you work; the panel responds (even
   typing into its search fields) without pulling focus from the app you're
   working in on the other screen.
