@@ -87,6 +87,20 @@ final class RoamPresenceTests: XCTestCase {
         XCTAssertTrue(rooms[1].label.isPrivateOffice)
     }
 
+    func testIgnoresTheOwnerNameOfAnEmptyOffice() {
+        let snapshot = RoamWindowSnapshot(
+            windowTitle: "Migration — gaiia - Roam", lobbyTitle: "Jimmy Fortin’s Lobby",
+            rooms: [
+                .init(label: "Private Office. Jimmy Fortin. Empty", occupants: ["Jimmy Fortin"]),
+                .init(label: "Audio Room. Platform. 1 occupants", occupants: ["Jimmy Fortin"]),
+            ],
+            micTitle: "Unmute"
+        )
+        let p = RoamPresence.make(from: snapshot, fallbackName: nil)
+        XCTAssertEqual(p.room?.key, "Audio Room. Platform")
+        XCTAssertEqual(RoamFloorRoom.all(from: snapshot)[0].occupants, [])
+    }
+
     func testNoRoomWhenNotOnShownFloor() {
         let snapshot = RoamWindowSnapshot(
             windowTitle: "Studio — gaiia - Roam", lobbyTitle: "Jimmy Fortin’s Lobby",

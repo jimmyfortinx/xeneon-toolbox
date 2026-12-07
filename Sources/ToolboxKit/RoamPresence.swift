@@ -78,7 +78,7 @@ public enum RoamMicState: Equatable, Sendable {
 public struct RoamWindowSnapshot: Equatable, Sendable {
     public struct Room: Equatable, Sendable {
         public var label: String
-        /// Names from the seats' help text, in map order (may repeat).
+        /// Names from the occupants' avatars, in map order (may repeat).
         public var occupants: [String]
         public init(label: String, occupants: [String]) {
             self.label = label
@@ -118,7 +118,7 @@ public struct RoamFloorRoom: Equatable, Identifiable, Sendable {
         return snapshot.rooms.compactMap { room in
             guard let label = RoamRoomLabel.parse(room.label), seen.insert(label.key).inserted else { return nil }
             var names: [String] = []
-            for name in room.occupants where !names.contains(name) { names.append(name) }
+            for name in room.occupants where label.occupantCount > 0 && !names.contains(name) { names.append(name) }
             return RoamFloorRoom(label: label, occupants: names)
         }
     }
@@ -176,8 +176,11 @@ public struct RoamPresence: Equatable, Sendable {
     /// window where the lobby is not shown.
     public static func make(from snapshot: RoamWindowSnapshot, fallbackName: String?) -> RoamPresence {
         let me = snapshot.lobbyTitle.flatMap(userName(fromLobbyTitle:)) ?? fallbackName
+        // A room whose label says "Empty" holds no one, whatever names its seats carry.
         let mine = me.flatMap { name in
-            snapshot.rooms.first { $0.occupants.contains { same($0, name) } }
+            snapshot.rooms.first { room in
+                (RoamRoomLabel.parse(room.label)?.occupantCount ?? 0) > 0 && room.occupants.contains { same($0, name) }
+            }
         }
         let room = mine.flatMap { RoamRoomLabel.parse($0.label) }
         var others: [String] = []

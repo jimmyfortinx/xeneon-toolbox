@@ -238,7 +238,7 @@ private final class RoamWindowReader: @unchecked Sendable {
 
     /// One pass over the tree. On the floor map a room's button and its seats
     /// are siblings: the button carries the room's label, the seats that
-    /// follow it carry their occupant's name as help text.
+    /// follow it hold their occupant's avatar, an image named after them.
     private struct Walk {
         var rooms: [RoamWindowSnapshot.Room] = []
         var lobby: String?
@@ -260,8 +260,12 @@ private final class RoamWindowReader: @unchecked Sendable {
             let title = values[1] as? String ?? ""
 
             if role == kAXButtonRole, !inToolbar, RoamRoomLabel.parse(title) != nil { return title }
-            if let room, let help = values[3] as? String, !help.isEmpty {
-                rooms[room].occupants.append(help)
+            // An occupant is an avatar image named after them. Seats carry a
+            // name too (a private office's seat keeps its owner's name while
+            // empty), so only images count.
+            if let room, role == kAXImageRole {
+                let name = (values[3] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? title
+                if !name.isEmpty { rooms[room].occupants.append(name) }
             }
             if role == kAXStaticTextRole, lobby == nil, let text = values[2] as? String,
                RoamPresence.userName(fromLobbyTitle: text) != nil {
