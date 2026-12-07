@@ -436,6 +436,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if model.dashboardLayout.board.contains(where: { $0.tile == .t3Threads }) { model.t3Threads.start() }
         if model.dashboardLayout.board.contains(where: { $0.tile == .slack }) { model.slack.start() }
         if model.dashboardLayout.board.contains(where: { $0.tile == .roam }) { model.roam.start() }
+        if model.dashboardLayout.board.contains(where: { $0.tile == .linearReviews }) { model.linearReviews.start() }
         let env = ProcessInfo.processInfo.environment
         if env["XENEON_CALENDAR_DEMO"] != nil || env["XENEON_AGENDA"] != nil { model.calendar.start() }
         DispatchQueue.main.asyncAfter(deadline: .now() + warmup) { [self] in

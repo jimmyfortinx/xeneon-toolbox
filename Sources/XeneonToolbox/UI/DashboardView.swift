@@ -229,6 +229,7 @@ struct DashboardView: View {
         case .slack: SlackTile(service: model.slack, size: size)
         case .mail: MailTile(service: model.mail, size: size)
         case .roam: RoamTile(service: model.roam, size: size)
+        case .linearReviews: LinearReviewsTile(service: model.linearReviews, size: size)
         }
     }
 

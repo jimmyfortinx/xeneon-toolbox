@@ -4,7 +4,7 @@ import ToolboxKit
 /// The dashboard's gadgets, identified so a board can be saved.
 enum DashTile: String, CaseIterable, Codable, Identifiable {
     case clock, cpu, gpu, memory, network, storage, power, upNext, tasks, thermals, dock, clipboard, nowPlaying
-    case focus, worldClocks, weather, devices, quickActions, t3Threads, slack, mail, roam
+    case focus, worldClocks, weather, devices, quickActions, t3Threads, slack, mail, roam, linearReviews
     var id: String { rawValue }
 
     var title: String {
@@ -31,6 +31,7 @@ enum DashTile: String, CaseIterable, Codable, Identifiable {
         case .slack: return "Slack"
         case .mail: return "Mail"
         case .roam: return "Roam"
+        case .linearReviews: return "Linear reviews"
         }
     }
 
@@ -58,6 +59,7 @@ enum DashTile: String, CaseIterable, Codable, Identifiable {
         case .slack: return "number"
         case .mail: return "envelope.fill"
         case .roam: return "person.2.wave.2.fill"
+        case .linearReviews: return "arrow.triangle.pull"
         }
     }
 
@@ -86,6 +88,7 @@ enum DashTile: String, CaseIterable, Codable, Identifiable {
         case .slack: return "Unread Slack mentions and DMs per workspace. No setup."
         case .mail: return "Your Apple Mail inbox, newest first. Tap a message to open it."
         case .roam: return "Your Roam room, your mic, and your quick rooms. Tap a room to join it."
+        case .linearReviews: return "Pull requests waiting on your review in Linear, with your saved filter."
         }
     }
 
@@ -99,7 +102,7 @@ enum DashTile: String, CaseIterable, Codable, Identifiable {
         case .focus: return [.s]
         case .worldClocks, .weather, .quickActions: return [.w, .s]
         case .devices: return [.s, .w]
-        case .t3Threads, .mail: return [.t, .w, .l, .s]
+        case .t3Threads, .mail, .linearReviews: return [.t, .w, .l, .s]
         case .slack: return [.s, .w]
         case .roam: return [.w, .t, .s]
         }

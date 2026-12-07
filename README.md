@@ -62,10 +62,14 @@ apps built for the strip. While the app runs, the panel just works:
   workspace, read from the Slack app with no token; tap one to open it),
   **Mail** (your Apple Mail inbox across every account, newest first, unread
   marked; tap one to open it in Gmail or Mail. The tile keeps Mail running in
-  the background) and **Roam** (the room you are in, who is with you, and
+  the background), **Roam** (the room you are in, who is with you, and
   whether your mic is on, read from Roam's window with the Accessibility
   permission; tap the mic to mute or unmute. Your office and the rooms you pin
-  in Settings show who is in each; tap one to join it).
+  in Settings show who is in each; tap one to join it) and **Linear reviews**
+  (the pull requests under Linear › Reviews › Needs your review, with the
+  filter you saved there and without the ones you snoozed; it signs in with
+  the Linear desktop app's session, updates within seconds of a change, and
+  checks again every 5 minutes; tap one to open it in Linear).
   Tiles come in small, wide, tall and large sizes; hold the board (or More → Edit dashboard)
   to drag, resize, remove, or add from the tile gallery — your board persists.
   Tap a tile for its **console**, a full-width panel you can act from:
