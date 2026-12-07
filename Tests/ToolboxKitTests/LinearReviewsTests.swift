@@ -44,6 +44,13 @@ final class LinearReviewsTests: XCTestCase {
         XCTAssertEqual(reviews[1].authorName, "gaiia-ci")
     }
 
+    func testLeavesOutPullRequestsTheViewerOpened() throws {
+        guard case let .page(reviews, _) = LinearReviewsAPI.parse(Data(page.utf8), viewerId: "u-1", now: now) else {
+            return XCTFail("expected a page")
+        }
+        XCTAssertEqual(reviews.map(\.id), ["bot", "woke"])
+    }
+
     func testAuthErrorsAndJunk() {
         let auth = #"{"errors":[{"message":"Authentication required","extensions":{"type":"authentication error","code":"AUTHENTICATION_ERROR"}}]}"#
         XCTAssertEqual(LinearReviewsAPI.parse(Data(auth.utf8)), .unauthorized)

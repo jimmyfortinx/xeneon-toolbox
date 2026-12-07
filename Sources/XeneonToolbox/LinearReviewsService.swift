@@ -217,7 +217,7 @@ final class LinearReviewsService: ObservableObject {
             headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
             request.httpBody = LinearReviewsAPI.body(userId: userId, after: cursor)
             guard let (data, _) = try? await http.data(for: request) else { return .offline }
-            switch LinearReviewsAPI.parse(data) {
+            switch LinearReviewsAPI.parse(data, viewerId: userId) {
             case .unauthorized: return .unauthorized
             case .invalid: return .invalid
             case .page(let reviews, let next):

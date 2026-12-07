@@ -4,7 +4,7 @@ import Foundation
 // Linear builds that list in its client, so the tile rebuilds it from Linear's
 // own (undocumented) API, signed in with the session of the Linear desktop app:
 // open pull requests where the viewer's review is pending, minus the ones the
-// viewer snoozed, filtered with the filter saved in the Reviews view. Linear's
+// viewer snoozed or opened, filtered with the filter saved in the Reviews view. Linear's
 // sync WebSocket only tells the tile when to load the list again.
 
 /// One pull request that waits on the viewer's review.
@@ -249,8 +249,9 @@ public enum LinearReviewsAPI {
     }
 
     /// One page of the answer, keeping only what Linear lists under
-    /// "Needs your review": review requested, decision pending, not snoozed.
-    public static func parse(_ data: Data, now: Date = Date()) -> Result {
+    /// "Needs your review": review requested, decision pending, not snoozed,
+    /// and not opened by the viewer (`viewerId`).
+    public static func parse(_ data: Data, viewerId: String? = nil, now: Date = Date()) -> Result {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return .invalid }
         if let errors = root["errors"] as? [[String: Any]], !errors.isEmpty {
             let authError = errors.contains {
@@ -265,6 +266,7 @@ public enum LinearReviewsAPI {
         let pageInfo = connection["pageInfo"] as? [String: Any]
         let next = (pageInfo?["hasNextPage"] as? Bool == true) ? pageInfo?["endCursor"] as? String : nil
         let reviews = nodes.compactMap { review(from: $0, now: now) }
+            .filter { viewerId == nil || $0.authorKey != viewerId }
         return .page(reviews: reviews, nextCursor: next)
     }
 

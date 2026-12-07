@@ -67,7 +67,7 @@ apps built for the strip. While the app runs, the panel just works:
   permission; tap the mic to mute or unmute. Your office and the rooms you pin
   in Settings show who is in each; tap one to join it) and **Linear reviews**
   (the pull requests under Linear › Reviews › Needs your review, with the
-  filter you saved there and without the ones you snoozed; it signs in with
+  filter you saved there and without the ones you snoozed or opened; it signs in with
   the Linear desktop app's session, updates within seconds of a change, and
   checks again every 5 minutes; tap one to open it in Linear).
   Tiles come in small, wide, tall and large sizes; hold the board (or More → Edit dashboard)
