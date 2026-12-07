@@ -59,10 +59,13 @@ apps built for the strip. While the app runs, the panel just works:
   actions** (Boost, keep awake, dark mode, screenshot, lock, sleep display),
   **T3 Code** (threads waiting on you, from this Mac and any paired T3 Code
   server; tap one to open it), **Slack** (unread mentions and DMs per
-  workspace, read from the Slack app with no token; tap one to open it) and
+  workspace, read from the Slack app with no token; tap one to open it),
   **Mail** (your Apple Mail inbox across every account, newest first, unread
   marked; tap one to open it in Gmail or Mail. The tile keeps Mail running in
-  the background).
+  the background) and **Roam** (the room you are in, who is with you, and
+  whether your mic is on, read from Roam's window with the Accessibility
+  permission; tap the mic to mute or unmute. Your office and the rooms you pin
+  in Settings show who is in each; tap one to join it).
   Tiles come in small, wide, tall and large sizes; hold the board (or More → Edit dashboard)
   to drag, resize, remove, or add from the tile gallery — your board persists.
   Tap a tile for its **console**, a full-width panel you can act from:

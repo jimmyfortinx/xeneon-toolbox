@@ -228,6 +228,7 @@ struct DashboardView: View {
         case .t3Threads: T3ThreadsTile(service: model.t3Threads, size: size)
         case .slack: SlackTile(service: model.slack, size: size)
         case .mail: MailTile(service: model.mail, size: size)
+        case .roam: RoamTile(service: model.roam, size: size)
         }
     }
 

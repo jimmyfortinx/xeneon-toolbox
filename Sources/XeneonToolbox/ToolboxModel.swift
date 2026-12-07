@@ -75,6 +75,7 @@ final class ToolboxModel: ObservableObject {
     let t3Threads = T3ThreadsService()
     let slack = SlackUnreadsService()
     let mail = MailService()
+    let roam = RoamService()
     let dashboardCommands = DashboardCommands()
     let canControlBacklight = Backlight.isAvailable
     @Published var brightness: Int = 90          // Edge backlight 0–100 (DDC)

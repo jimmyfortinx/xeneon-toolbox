@@ -42,7 +42,7 @@ enum AppPermission: String, CaseIterable, Identifiable {
     var purpose: String {
         switch self {
         case .inputMonitoring: return "Reads the Edge's touch panel so taps and swipes work."
-        case .accessibility: return "Moves app windows onto the Edge and back."
+        case .accessibility: return "Moves app windows onto the Edge and back, and reads your Roam room."
         case .calendar: return "Shows your next events on the dashboard and ambient screen."
         case .location: return "Local weather and the names of nearby Wi-Fi networks."
         case .microphone: return "Talk to the assistant instead of typing."

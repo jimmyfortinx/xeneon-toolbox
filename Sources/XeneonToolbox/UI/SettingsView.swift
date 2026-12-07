@@ -94,6 +94,9 @@ struct SettingsView: View {
                     section("T3 Code", "The Threads tile reads this Mac's T3 Code on its own. Add other T3 Code servers here.", "bubble.left.and.text.bubble.right.fill", Theme.gpu) {
                         T3RemoteSettings(service: model.t3Threads)
                     }
+                    section("Roam", "Pin the rooms you join often. The Roam tile lists them under your office; tap one to join it.", "person.2.wave.2.fill", Theme.gpu) {
+                        RoamQuickRoomSettings(service: model.roam)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .top)
 
