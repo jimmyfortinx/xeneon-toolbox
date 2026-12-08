@@ -31,6 +31,11 @@ struct SlackTile: View {
                             messageList(fitting: geo.size.height, now: context.date)
                         }
                     }
+                    // Only Slack has a real-time feed; say so when it drops instead of
+                    // keeping a status dot in the header that the other tiles lack.
+                    if !service.live {
+                        footnote("Reconnecting to Slack…").padding(.top, 6)
+                    }
                 } else {
                     if service.status == .ready, !service.workspaces.isEmpty {
                         rows
@@ -54,13 +59,8 @@ struct SlackTile: View {
 
     @ViewBuilder private var headerCount: some View {
         let count = showsMessages ? service.unreadTotal : service.totalMentions
-        HStack(spacing: 6) {
-            if showsMessages, service.live {
-                Circle().fill(Theme.netDown).frame(width: 6, height: 6)
-            }
-            if count > 0 || showsMessages {
-                Text("\(count)").font(.readout(13, .medium)).foregroundStyle(Theme.textFaint)
-            }
+        if count > 0 || showsMessages {
+            Text("\(count)").font(.readout(13, .medium)).foregroundStyle(Theme.textFaint)
         }
     }
 
