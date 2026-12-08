@@ -137,7 +137,7 @@ public struct T3ShellState: Sendable {
 /// The sidebar's status icons that ask for attention. `nil` on a row means the
 /// thread is done and already read but not settled.
 public enum T3ThreadBadge: String, Sendable, Equatable {
-    case approval, input, plan, completed, failed
+    case approval, input, plan, woke, completed, failed
 }
 
 public struct T3ThreadRow: Identifiable, Equatable, Sendable {
@@ -173,7 +173,7 @@ public enum T3ThreadFeed {
         let childRequests = subagentRequests(all)
         var rows: [T3ThreadRow] = []
         for t in all where isCandidate(t, now: now) {
-            guard case .visible(let badge) = presentation(t, childRequest: childRequests[t.id]) else { continue }
+            guard case .visible(let badge) = presentation(t, childRequest: childRequests[t.id], now: now) else { continue }
             let pr = preferredPullRequest(t.pullRequests)
             rows.append(T3ThreadRow(
                 environmentId: environmentId,
@@ -210,7 +210,7 @@ public enum T3ThreadFeed {
 
     /// Mirrors the order of T3 Code's sidebar status (Sidebar.logic, `Ct`).
     /// Working, connecting and waiting threads are hidden: the agent is busy.
-    static func presentation(_ t: T3ShellThread, childRequest: String?) -> Presentation {
+    static func presentation(_ t: T3ShellThread, childRequest: String?, now: Date = Date()) -> Presentation {
         let kind = t.pendingRuntimeRequest?.kind
         let hasInput = kind == "user_input"
         let hasApproval = kind != nil && kind != "user_input" && kind != "auth_refresh"
@@ -237,6 +237,11 @@ public enum T3ThreadFeed {
         let runSettled = !active.contains(runStatus) && t.activeRunId != t.latestRunId
         if !hasInput, t.interactionMode == "plan", runSettled, t.hasActionableProposedPlan == true {
             return .visible(.plan)
+        }
+        // Woke from snooze: the snooze time passed and the thread was not opened
+        // since (T3's `wokeAt` is `snoozedUntil` once it is in the past).
+        if let wokeAt = date(t.snoozedUntil), wokeAt <= now, visited.map({ $0 < wokeAt }) ?? true {
+            return .visible(.woke)
         }
         if runStatus != "interrupted", runStatus != "cancelled", let done = date(completedAt), let visited,
            done > visited {

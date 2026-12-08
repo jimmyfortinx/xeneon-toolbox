@@ -76,6 +76,18 @@ final class T3ThreadsTests: XCTestCase {
     func testExpiredSnoozeShowsAgain() throws {
         let r = try rows([thread("a", #","snoozedUntil":"2026-12-04T13:00:00.000Z""#)])
         XCTAssertEqual(r.count, 1)
+        XCTAssertEqual(r.first?.badge, .woke)
+    }
+
+    func testWokeClearsOnceVisitedAfterWaking() throws {
+        let r = try rows([thread("a", #","snoozedUntil":"2026-12-04T13:00:00.000Z","lastVisitedAt":"2026-12-04T13:30:00.000Z""#)])
+        XCTAssertEqual(r.count, 1)
+        XCTAssertNil(r.first?.badge)
+    }
+
+    func testRequestOutranksWoke() throws {
+        let r = try rows([thread("a", #","snoozedUntil":"2026-12-04T13:00:00.000Z","status":"waiting","pendingRuntimeRequest":{"kind":"command_approval"}"#)])
+        XCTAssertEqual(r.first?.badge, .approval)
     }
 
     func testFailedOnlyWhileUnread() throws {

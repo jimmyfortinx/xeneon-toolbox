@@ -127,6 +127,7 @@ struct T3ThreadsTile: View {
         case .input: return "ellipsis.bubble"
         case .approval: return "exclamationmark.shield"
         case .plan: return "list.bullet"
+        case .woke: return "alarm"
         case .completed: return "checkmark.circle"
         case .failed: return "exclamationmark.triangle"
         }
@@ -138,6 +139,7 @@ struct T3ThreadsTile: View {
         case .input: return Color(hex: 0xA5B4FC)      // indigo
         case .approval: return Color(hex: 0xFCD34D)   // amber
         case .plan: return Color(hex: 0xC4B5FD)       // violet
+        case .woke: return Color(hex: 0xFFB900)       // T3 warning
         case .completed: return Color(hex: 0x6EE7B7)  // emerald
         case .failed: return Color(hex: 0xFCA5A5)     // red
         }
