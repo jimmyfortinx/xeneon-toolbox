@@ -114,7 +114,11 @@ struct MinimalView: View {
                     .foregroundStyle(Theme.netUp.opacity(0.7)).frame(width: 34)
                 Text(e.timeLabel).font(.readout(e.isNow ? 30 : 42, .semibold))
                     .foregroundStyle(e.isNow ? Theme.netUp : .white.opacity(0.92))
-                    .frame(width: 132, alignment: .leading)
+                    // "3:00 PM" is wider than the 132 pt value column: keep it on
+                    // one line and let the title give up the room instead.
+                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    .frame(minWidth: 132, alignment: .leading)
+                    .layoutPriority(1)
                 Text(e.title).font(.deck(15, .semibold)).foregroundStyle(.white.opacity(0.5))
                     .lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)

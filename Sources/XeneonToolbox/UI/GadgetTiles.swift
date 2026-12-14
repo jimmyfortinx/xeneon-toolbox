@@ -7,13 +7,20 @@ import ToolboxKit
 struct UpNextTile: View {
     @ObservedObject var calendar: CalendarService
     var size: TileSize = .w
+    @Environment(\.tileCompact) private var compact
+
+    /// A short (iPad) cell holds two 54 pt rows, not three.
+    private var limit: Int {
+        if size.columns > 1 { return 4 }
+        return compact && size.rows == 1 ? 2 : 3
+    }
 
     var body: some View {
         TileSurface(accent: Theme.netUp) {
             VStack(alignment: .leading, spacing: 0) {
                 TileHeader(title: "Up next", systemImage: "calendar", accent: Theme.netUp)
                 Spacer(minLength: 10)
-                let events = Array(calendar.upcoming.prefix(size.columns > 1 ? 4 : 3))
+                let events = Array(calendar.upcoming.prefix(limit))
                 if events.isEmpty {
                     emptyState
                 } else if size.columns > 1, events.count > 2 {
@@ -72,6 +79,13 @@ struct TasksTile: View {
     @ObservedObject var todos: TodoStore
     var size: TileSize = .s
     var onOpen: () -> Void = {}
+    @Environment(\.tileCompact) private var compact
+
+    /// A short (iPad) cell holds two 44 pt rows plus the "more" footer.
+    private var limit: Int {
+        if compact && size.rows == 1 { return 2 }
+        return size.columns > 1 ? 5 : 3
+    }
 
     private var open: [TodoItem] { todos.sorted.filter { !$0.done } }
     private var overdue: Int { open.filter { $0.isOverdue }.count }
@@ -86,7 +100,7 @@ struct TasksTile: View {
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain)
                 Spacer(minLength: 10)
-                let shown = Array(open.prefix(size.columns > 1 ? 5 : 3))
+                let shown = Array(open.prefix(limit))
                 if shown.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: "checkmark.seal.fill").font(.system(size: 30)).foregroundStyle(Theme.battery)
@@ -97,9 +111,9 @@ struct TasksTile: View {
                     VStack(spacing: 6) { ForEach(shown) { row($0) } }
                 }
                 Spacer(minLength: 0)
-                if open.count > (size.columns > 1 ? 5 : 3) {
+                if open.count > limit {
                     Button(action: onOpen) {
-                        Text("\(open.count - (size.columns > 1 ? 5 : 3)) more in Tasks")
+                        Text("\(open.count - limit) more in Tasks")
                             .font(.deck(12, .semibold)).foregroundStyle(Theme.textFaint)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6).contentShape(Rectangle())
                     }.buttonStyle(.plain)
