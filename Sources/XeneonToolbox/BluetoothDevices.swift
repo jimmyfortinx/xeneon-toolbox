@@ -9,11 +9,14 @@ final class BluetoothDevices: ObservableObject {
     @Published private(set) var devices: [BluetoothPeripheral] = []
     @Published private(set) var loaded = false
     private var task: Task<Void, Never>?
+    private var users = TileUsers()
 
     var connected: [BluetoothPeripheral] { devices.filter(\.connected) }
 
+    /// Each Devices tile calls it when it appears, and `stop()` when it goes
+    /// away: sampling runs while at least one tile shows it.
     func start() {
-        guard task == nil else { return }
+        guard users.add(), task == nil else { return }
         task = Task { [weak self] in
             while !Task.isCancelled {
                 let list = await Self.sample()
@@ -26,6 +29,7 @@ final class BluetoothDevices: ObservableObject {
     }
 
     func stop() {
+        guard users.remove() else { return }
         task?.cancel()
         task = nil
     }

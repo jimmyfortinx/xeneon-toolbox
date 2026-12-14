@@ -50,6 +50,7 @@ final class LinearReviewsService: ObservableObject {
     private var fetchAgain = false
     private var pendingSignal: DispatchWorkItem?
     private var started = false
+    private var users = TileUsers()
 
     private let http: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -63,9 +64,10 @@ final class LinearReviewsService: ObservableObject {
     private var reconnectDelay: TimeInterval = 5
     private var reconnect: DispatchWorkItem?
 
-    /// Idempotent; the tile calls it when it appears.
+    /// Each Linear reviews tile calls it when it appears, and `stop()` when it
+    /// goes away: the service runs while at least one tile shows it.
     func start() {
-        guard !started else { return }
+        guard users.add(), !started else { return }
         started = true
         reloadLocalState(force: true)
         fetch()
@@ -78,6 +80,7 @@ final class LinearReviewsService: ObservableObject {
     }
 
     func stop() {
+        guard users.remove() else { return }
         started = false
         timer?.invalidate(); timer = nil
         pendingSignal?.cancel(); pendingSignal = nil

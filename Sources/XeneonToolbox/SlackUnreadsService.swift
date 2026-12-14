@@ -60,10 +60,12 @@ final class SlackUnreadsService: ObservableObject {
     private var keychainPassword: SafeStorageKey?
     private var keychainRefused = false
     private var loadingSession = false
+    private var users = TileUsers()
 
-    /// Idempotent; the tile calls it when it appears.
+    /// Each Slack tile calls it when it appears, and `stop()` when it goes
+    /// away: the service runs while at least one tile shows it.
     func start() {
-        guard timer == nil else { return }
+        guard users.add(), timer == nil else { return }
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
@@ -71,6 +73,8 @@ final class SlackUnreadsService: ObservableObject {
     }
 
     func stop() {
+        guard users.remove() else { return }
+        AppLog.info("slack", "stopped: no Slack tile on screen")
         timer?.invalidate()
         timer = nil
         connections.values.forEach { $0.stop() }

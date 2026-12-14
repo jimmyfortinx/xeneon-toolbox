@@ -54,6 +54,7 @@ final class RoamService: ObservableObject {
     private var readAgain = false
     private var eventRefresh: DispatchWorkItem?
     private var observer: RoamEventObserver?
+    private var users = TileUsers()
 
     var quickRooms: [QuickRoom] {
         var keys: [String] = []
@@ -62,9 +63,10 @@ final class RoamService: ObservableObject {
         return keys.map { key in QuickRoom(key: key, room: floorRooms.first { $0.id == key }) }
     }
 
-    /// Idempotent; the tile calls it when it appears.
+    /// Each Roam tile calls it when it appears, and `stop()` when it goes
+    /// away: the service runs while at least one tile shows it.
     func start() {
-        guard timer == nil else { return }
+        guard users.add(), timer == nil else { return }
         // XENEON_ROAM_DEMO renders a shared room without Roam, for screenshots.
         if ProcessInfo.processInfo.environment["XENEON_ROAM_DEMO"] != nil {
             showDemo()
@@ -80,6 +82,7 @@ final class RoamService: ObservableObject {
     }
 
     func stop() {
+        guard users.remove() else { return }
         timer?.invalidate()
         timer = nil
         observer = nil
