@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Combine
 import ApplicationServices
+import ToolboxKit
 import XeneonTouchDriver
 
 /// A non-activating kiosk panel. Being an `NSPanel` with `.nonactivatingPanel` lets
@@ -96,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // uncloseable cover. placeWindow() then decides, based on whether the Edge
         // is actually connected, whether to pin it to the panel as a kiosk or leave
         // it a normal movable/closable window.
-        let initialFrame = (edgeScreen() ?? NSScreen.main)?.frame ?? NSRect(x: 0, y: 0, width: 2560, height: 720)
+        let initialFrame = (hostScreen() ?? NSScreen.main)?.frame ?? NSRect(x: 0, y: 0, width: 2560, height: 720)
         // .nonactivatingPanel must be present at creation — the window server bakes
         // the activation behavior into the window; adding the flag to styleMask
         // later does not stop clicks from activating the app.
@@ -125,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.model.refreshTouchDisplay() // touches map onto the screen the kiosk ends up on
         }
         statusBar = StatusBarController(model: model)
+        statusBar?.onHostPreferenceChanged = { [weak self] in self?.placeWindow() }
         model.reconcileSharpScreen()
         placeWindow()
         NSApp.activate(ignoringOtherApps: true)
@@ -195,7 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.reacquireTouch()
         // If the kiosk drifted off the Edge while we were away (e.g. a display
         // reshuffle that didn't fire a parameters change), pull it back.
-        if !devMode, let edge = edgeScreen(), window?.screen != edge {
+        if !devMode, let edge = hostScreen(), window?.screen != edge {
             placeWindow()
         }
     }
@@ -232,8 +234,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        if let edge = edgeScreen() {
-            stopEdgeSearch()
+        if let edge = hostScreen() {
+            // On the iPad, keep looking for the Edge: it takes the kiosk back
+            // as soon as it shows up, even without a screen-parameters change.
+            if HostScreen.isOnIPad { startEdgeSearch() } else { stopEdgeSearch() }
             // Non-activating kiosk: a tap drives the panel without making us the
             // active app, so it never yanks focus off whatever you're doing on the
             // main display. becomesKeyOnlyIfNeeded means only a text field pulls
@@ -264,7 +268,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             win.orderOut(nil)
             badge?.hide()
         }
-        model.edgePresent = devMode || EdgeScreen.isPresent
+        model.edgePresent = devMode || hostScreen() != nil
+        model.onIPad = !devMode && HostScreen.isOnIPad
         model.refreshDisplayIssue()
         statusBar?.refresh()
     }
@@ -309,8 +314,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // The panel can come back without a screen-parameters change;
                 // set up the sharp-text mirror then too.
                 self.model.reconcileSharpScreen()
-                guard self.edgeScreen() != nil else { return }
-                AppLog.info("display", "Edge found — moving onto it")
+                // On the iPad, only the Edge's return is news; otherwise any host is.
+                if self.model.onIPad {
+                    guard EdgeScreen.nsScreen() != nil else { return }
+                } else {
+                    guard self.hostScreen() != nil else { return }
+                }
+                AppLog.info("display", "\(EdgeScreen.isPresent ? "Edge" : "iPad") found — moving onto it")
                 self.placeWindow()
                 self.model.refreshTouchDisplay()
                 self.model.reacquireSoon()
@@ -368,7 +378,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // app activated on the Edge could momentarily slip above the panel.
         // Exception: hidden-to-badge — the user explicitly lent the Edge to other
         // apps; keep only the badge on top.
-        guard let win = window, !devMode, edgeScreen() != nil, !model.sharpScreen.isSettling else { return }
+        guard let win = window, !devMode, hostScreen() != nil, !model.sharpScreen.isSettling else { return }
         if model.hiddenToBadge {
             if win.isVisible { win.orderOut(nil) }
             badge?.assertFront()
@@ -383,12 +393,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let win = window, !devMode else { return }
         if hidden {
             // No panel: nothing to show; placeWindow() brings the badge back on replug.
-            if let screen = edgeScreen() { badge?.show(on: screen) }
+            if let screen = hostScreen() { badge?.show(on: screen) }
             win.orderOut(nil)
         } else {
             badge?.hide()
             // Mid sharp-text transition or no panel: placeWindow() shows it later.
-            if !model.sharpScreen.isSettling, edgeScreen() != nil { win.orderFrontRegardless() }
+            if !model.sharpScreen.isSettling, hostScreen() != nil { win.orderFrontRegardless() }
         }
     }
 
@@ -413,6 +423,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             fputs("XENEON_RENDER bad spec; expected route@scale@warmup@/path\n", stderr); NSApp.terminate(nil); return
         }
         let route = parts[0], outPath = parts[3]
+        // XENEON_RENDER_SIZE="1334x1000" renders another screen (an iPad); default is the Edge.
+        let sizeParts = (ProcessInfo.processInfo.environment["XENEON_RENDER_SIZE"] ?? "").split(separator: "x").compactMap { Double($0) }
+        let renderSize = sizeParts.count == 2 ? CGSize(width: sizeParts[0], height: sizeParts[1]) : CGSize(width: 2560, height: 720)
+        model.dashboardLayout.setShape(BoardShape.fitting(width: renderSize.width, height: renderSize.height))
         if let r = AppRoute(rawValue: route == "assistant" ? "chat" : route) { model.route = r }
         if route == "minimal" { model.displayMode = .minimal }
         else if route == "sleep" { model.displayMode = .sleep }
@@ -441,7 +455,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if env["XENEON_CALENDAR_DEMO"] != nil || env["XENEON_AGENDA"] != nil { model.calendar.start() }
         DispatchQueue.main.asyncAfter(deadline: .now() + warmup) { [self] in
             let content = RootView(model: model, metrics: model.metrics)
-                .frame(width: 2560, height: 720)
+                .frame(width: renderSize.width, height: renderSize.height)
                 .environment(\.colorScheme, .dark)
                 .environment(\.renderStatic, true)   // ImageRenderer can't draw the layer-backed gauges
             let renderer = ImageRenderer(content: content)
@@ -482,5 +496,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = main
     }
 
-    private func edgeScreen() -> NSScreen? { EdgeScreen.nsScreen() }
+    private func hostScreen() -> NSScreen? { HostScreen.nsScreen() }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import ToolboxKit
 
 /// What other parts of the app can ask the dashboard to do (the rail menu's
 /// "Edit dashboard"). Tiny, so only the board observes it.
@@ -7,7 +8,7 @@ final class DashboardCommands: ObservableObject {
     @Published var editing = false
 }
 
-/// The dashboard: a 2×8 grid of tiles, first-fit packed from an ordered board.
+/// The dashboard: a grid of tiles (8×2 on the Edge, 4×4 on an iPad), first-fit packed from an ordered board.
 /// Edit mode reorders by dragging, removes, resizes, and adds from a gallery.
 struct DashboardView: View {
     let model: ToolboxModel
@@ -120,8 +121,9 @@ struct DashboardView: View {
 
     private func board(_ snap: MetricsSnapshot) -> some View {
         GeometryReader { geo in
-            let cw = (geo.size.width - CGFloat(DashboardLayout.columns - 1) * gap) / CGFloat(DashboardLayout.columns)
-            let ch = (geo.size.height - CGFloat(DashboardLayout.rows - 1) * gap) / CGFloat(DashboardLayout.rows)
+            let shape = layout.shape
+            let cw = (geo.size.width - CGFloat(shape.columns - 1) * gap) / CGFloat(shape.columns)
+            let ch = (geo.size.height - CGFloat(shape.rows - 1) * gap) / CGFloat(shape.rows)
             let frames = tileFrames(cellW: cw, cellH: ch)
             let order = revealOrder(frames)
             ZStack(alignment: .topLeading) {
@@ -140,9 +142,15 @@ struct DashboardView: View {
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             .contentShape(Rectangle())
             .gesture(reorderGesture(frames), including: editing ? .all : .subviews)
-            .onAppear { boardOrigin = geo.frame(in: .global).origin; cell = CGSize(width: cw, height: ch) }
-            .onChange(of: geo.size) { boardOrigin = geo.frame(in: .global).origin; cell = CGSize(width: cw, height: ch) }
+            .onAppear { followShape(geo.size); boardOrigin = geo.frame(in: .global).origin; cell = CGSize(width: cw, height: ch) }
+            .onChange(of: geo.size) { followShape(geo.size); boardOrigin = geo.frame(in: .global).origin; cell = CGSize(width: cw, height: ch) }
+            .onChange(of: layout.shape) { cell = CGSize(width: cw, height: ch) }
         }
+    }
+
+    /// 8×2 on the Edge's strip, 4×4 on a squarer screen such as an iPad.
+    private func followShape(_ size: CGSize) {
+        layout.setShape(BoardShape.fitting(width: size.width, height: size.height))
     }
 
     /// Left-to-right sweep across the strip, top row before bottom in a column.
@@ -187,7 +195,12 @@ struct DashboardView: View {
         // While dragging, the in-flow tile is an invisible placeholder that still
         // holds (and reorders) its slot; the visible copy floats in the overlay.
         .opacity(isDragging ? 0 : 1)
+        .environment(\.tileCompact, cell.height > 0 && cell.height < Self.compactCellHeight)
     }
+
+    /// Cells shorter than this (the iPad's 4×4, about 225 pt) get the compact
+    /// layout of the tiles that stack rows; the Edge's cells are about 330 pt.
+    private static let compactCellHeight: CGFloat = 280
 
     /// The lifted copy of the tile being dragged, drawn at the finger so it never
     /// depends on the (lagging) layout frame of the reordering tile underneath.

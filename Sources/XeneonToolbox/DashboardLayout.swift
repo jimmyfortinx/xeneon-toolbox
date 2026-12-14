@@ -129,20 +129,27 @@ struct PlacedTile: Codable, Equatable, Identifiable {
 }
 
 /// The dashboard board: which tiles, at what size, in what order. Placement on
-/// the 2×8 grid is derived by first-fit packing, so the user only ever reorders
-/// a list. Persists as `dashboard.layout.v2`; a v1 order migrates once.
+/// the grid (8×2 on the Edge, 4×4 on an iPad) is derived by first-fit packing,
+/// so the user only ever reorders a list. Each grid keeps its own board: the
+/// Edge's persists as `dashboard.layout.v2` (a v1 order migrates once), the
+/// iPad's as `dashboard.layout.square.v1`, first copied from the Edge's.
 @MainActor
 final class DashboardLayout: ObservableObject {
-    static let columns = 8
-    static let rows = 2
-    static let capacity = columns * rows
+    static let capacity = BoardShape.strip.capacity
 
     @Published private(set) var board: [PlacedTile] { didSet { repack() } }
+    /// The grid of the screen the board is on; the view sets it from its size.
+    @Published private(set) var shape: BoardShape = .strip
     private(set) var slots: [DashTile: GridSlot] = [:]
     private(set) var overflow: [DashTile] = []
 
-    private let key = "dashboard.layout.v2"
-    private let legacyKey = "dashboard.layout.v1"
+    private static let stripKey = "dashboard.layout.v2"
+    private static let squareKey = "dashboard.layout.square.v1"
+    private static let legacyKey = "dashboard.layout.v1"
+    private static func key(for shape: BoardShape) -> String { shape == .square ? squareKey : stripKey }
+
+    /// XENEON_BOARD's board: shown on every screen and never saved.
+    private var override: [PlacedTile]?
 
     static let defaultBoard: [PlacedTile] = [
         .init(tile: .clock, size: .t), .init(tile: .cpu, size: .s), .init(tile: .gpu, size: .s),
@@ -157,21 +164,19 @@ final class DashboardLayout: ObservableObject {
     init() {
         // XENEON_BOARD="clock:t,cpu:s,…" renders a given board without touching the saved one.
         if let spec = ProcessInfo.processInfo.environment["XENEON_BOARD"] {
-            board = Self.sanitized(spec.split(separator: ",").compactMap { item in
+            let given = Self.sanitized(spec.split(separator: ",").compactMap { item in
                 let parts = item.split(separator: ":").map(String.init)
                 guard let t = DashTile(rawValue: parts[0]) else { return nil }
                 return PlacedTile(tile: t, size: parts.count > 1 ? (TileSize(rawValue: parts[1]) ?? t.defaultSize) : t.defaultSize)
             })
+            override = given
+            board = given
             repack()
             return
         }
-        if let data = AppDefaults.shared.data(forKey: key),
-           let saved = try? JSONDecoder().decode([SavedTile].self, from: data), !saved.isEmpty {
-            board = Self.sanitized(saved.compactMap { s in
-                guard let t = DashTile(rawValue: s.tile) else { return nil }
-                return PlacedTile(tile: t, size: TileSize(rawValue: s.size) ?? t.defaultSize)
-            })
-        } else if let data = AppDefaults.shared.data(forKey: legacyKey),
+        if let saved = Self.loadSaved(Self.stripKey) {
+            board = saved
+        } else if let data = AppDefaults.shared.data(forKey: Self.legacyKey),
                   let v1 = try? JSONDecoder().decode(SavedV1.self, from: data) {
             // Keep the v1 order for the tiles that still exist (the old Configs
             // tile is gone), then append the new gadgets at their default sizes.
@@ -184,6 +189,15 @@ final class DashboardLayout: ObservableObject {
         }
         repack()
         save()
+    }
+
+    private static func loadSaved(_ key: String) -> [PlacedTile]? {
+        guard let data = AppDefaults.shared.data(forKey: key),
+              let saved = try? JSONDecoder().decode([SavedTile].self, from: data), !saved.isEmpty else { return nil }
+        return sanitized(saved.compactMap { s in
+            guard let t = DashTile(rawValue: s.tile) else { return nil }
+            return PlacedTile(tile: t, size: TileSize(rawValue: s.size) ?? t.defaultSize)
+        })
     }
 
     private static func sanitized(_ tiles: [PlacedTile]) -> [PlacedTile] {
@@ -220,9 +234,9 @@ final class DashboardLayout: ObservableObject {
     @discardableResult
     func add(_ tile: DashTile, size: TileSize) -> Bool {
         guard !contains(tile), tile.sizes.contains(size), cellsUsed + size.cells <= Self.capacity else { return false }
-        let old = board
-        board.append(PlacedTile(tile: tile, size: size))
-        guard overflow.isEmpty else { board = old; return false }
+        let candidate = board + [PlacedTile(tile: tile, size: size)]
+        guard fits(candidate) else { return false }
+        board = candidate
         save()
         return true
     }
@@ -231,11 +245,38 @@ final class DashboardLayout: ObservableObject {
     @discardableResult
     func setSize(_ tile: DashTile, _ size: TileSize) -> Bool {
         guard tile.sizes.contains(size), let i = board.firstIndex(where: { $0.tile == tile }) else { return false }
-        let old = board
-        board[i].size = size
-        guard overflow.isEmpty else { board = old; return false }
+        var candidate = board
+        candidate[i].size = size
+        guard fits(candidate) else { return false }
+        board = candidate
         save()
         return true
+    }
+
+    /// Follows the screen: the Edge strip packs 8×2, an iPad 4×4, and each
+    /// shows its own board. The iPad's starts as a copy of the Edge's.
+    func setShape(_ new: BoardShape) {
+        guard new != shape else { return }
+        save()   // an edit in progress (unsaved drag order) stays with its screen
+        shape = new
+        if let override {
+            board = override
+        } else if let saved = Self.loadSaved(Self.key(for: new)) {
+            board = saved
+        } else {
+            board = Self.loadSaved(Self.stripKey) ?? Self.defaultBoard
+            save()
+        }
+    }
+
+    /// An edit must not hide a tile on this screen's grid.
+    private func fits(_ candidate: [PlacedTile]) -> Bool {
+        Self.pack(candidate, shape).overflow.isEmpty
+    }
+
+    private static func pack(_ tiles: [PlacedTile], _ shape: BoardShape) -> (placed: [DashTile: GridSlot], overflow: [DashTile]) {
+        GridPacker.pack(tiles.map { PackedItem(id: $0.tile, columns: $0.size.columns, rows: $0.size.rows) },
+                        columns: shape.columns, rows: shape.rows)
     }
 
     /// The next supported size for a tile (cycles).
@@ -249,14 +290,15 @@ final class DashboardLayout: ObservableObject {
         save()
     }
 
+    /// Saves the board of the screen it is on.
     func save() {
+        guard override == nil else { return }
         let saved = board.map { SavedTile(tile: $0.tile.rawValue, size: $0.size.rawValue) }
-        if let data = try? JSONEncoder().encode(saved) { AppDefaults.shared.set(data, forKey: key) }
+        if let data = try? JSONEncoder().encode(saved) { AppDefaults.shared.set(data, forKey: Self.key(for: shape)) }
     }
 
     private func repack() {
-        let r = GridPacker.pack(board.map { PackedItem(id: $0.tile, columns: $0.size.columns, rows: $0.size.rows) },
-                                columns: Self.columns, rows: Self.rows)
+        let r = Self.pack(board, shape)
         slots = r.placed
         overflow = r.overflow
     }

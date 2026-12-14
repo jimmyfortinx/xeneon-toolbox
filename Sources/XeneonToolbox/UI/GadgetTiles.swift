@@ -205,6 +205,7 @@ struct ThermalsTile: View {
 struct DockTile: View {
     @ObservedObject var monitor: RunningAppsMonitor
     var size: TileSize = .w
+    @Environment(\.tileCompact) private var compact
 
     private var perRow: Int { size.columns > 1 ? 7 : 3 }
     private var capacity: Int { perRow * 2 }
@@ -216,13 +217,13 @@ struct DockTile: View {
                     .overlay(alignment: .topTrailing) {
                         Text("\(monitor.apps.count)").font(.readout(12, .bold)).foregroundStyle(Theme.textFaint).offset(y: -2)
                     }
-                Spacer(minLength: 12)
+                Spacer(minLength: compact ? 6 : 12)
                 let shown = Array(monitor.apps.prefix(capacity))
                 if shown.isEmpty {
                     Text("No apps running").font(.deck(14)).foregroundStyle(Theme.textFaint)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: compact ? 4 : 10) {
                         ForEach(0..<((shown.count + perRow - 1) / perRow), id: \.self) { r in
                             HStack(spacing: 12) {
                                 ForEach(shown[(r * perRow)..<min(shown.count, (r + 1) * perRow)]) { app in appButton(app) }
@@ -392,8 +393,10 @@ struct NowPlayingTile: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 .shadow(color: .black.opacity(0.6), radius: 6, y: 1)
             }
-            .frame(height: 196)
-            .frame(maxWidth: .infinity)
+            // Up to 196 pt, first in line for space; it shrinks on the iPad's
+            // shorter 4×4 cells so the scrub bar and transport still fit.
+            .frame(maxWidth: .infinity, minHeight: 72, maxHeight: 196)
+            .layoutPriority(1)
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: Theme.tileCorner, bottomLeadingRadius: 0,
                                               bottomTrailingRadius: 0, topTrailingRadius: Theme.tileCorner, style: .continuous))
             .padding(.horizontal, -20).padding(.top, -20)

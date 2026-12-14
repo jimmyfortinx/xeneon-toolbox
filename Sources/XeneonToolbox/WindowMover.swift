@@ -26,10 +26,14 @@ enum WindowMover {
         return (0..<Int(count)).map { i -> Display in
             let did = ids[i]
             let b = CGDisplayBounds(did)
-            let isEdge = EdgeScreen.isEdge(did)
+            // "Edge" here means the kiosk's screen: the panel, or the iPad standing in for it.
+            let isPanel = EdgeScreen.isEdge(did)
+            let isEdge = isPanel || HostScreen.hostsKiosk(did)
             let name: String
-            if isEdge {
+            if isPanel {
                 name = "Xeneon Edge"
+            } else if isEdge {
+                name = "iPad"
             } else if let s = screensByNumber[did] {
                 name = s.localizedName
             } else {

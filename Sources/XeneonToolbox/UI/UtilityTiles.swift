@@ -42,6 +42,7 @@ struct FocusTile: View {
 struct WorldClocksTile: View {
     @ObservedObject var store: WorldClockStore
     var size: TileSize = .w
+    @Environment(\.tileCompact) private var compact
 
     var body: some View {
         TileSurface(accent: Theme.ice) {
@@ -62,7 +63,8 @@ struct WorldClocksTile: View {
                 } else {
                     TimelineView(.everyMinute) { ctx in
                         if size.columns > 1 {
-                            let clocks = Array(store.clocks.prefix(6))
+                            // A short cell holds one row of three cities.
+                            let clocks = Array(store.clocks.prefix(compact ? 3 : 6))
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                                 ForEach(clocks) { cell($0, at: ctx.date) }
                             }
@@ -313,6 +315,7 @@ struct QuickActionsTile: View {
     let model: ToolboxModel
     @ObservedObject var keepAwake: KeepAwake
     var size: TileSize = .w
+    @Environment(\.tileCompact) private var compact
 
     private static let wide: [DeckSystemAction] = [.boost, .keepAwake, .darkMode, .screenshot, .lockScreen, .sleepDisplay]
     private static let small: [DeckSystemAction] = [.boost, .keepAwake, .darkMode, .screenshot]
@@ -341,14 +344,17 @@ struct QuickActionsTile: View {
     private func key(_ action: DeckSystemAction) -> some View {
         let lit = action == .keepAwake && keepAwake.on
         return Button { model.runDeck(.system(action)) } label: {
-            VStack(spacing: 8) {
-                Image(systemName: action.symbol).font(.system(size: 22, weight: .semibold))
+            // Short cells (iPad): icon beside the label, so two rows still fit.
+            let layout = compact ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))
+            layout {
+                Image(systemName: action.symbol).font(.system(size: compact ? 17 : 22, weight: .semibold))
                     .foregroundStyle(lit ? Theme.accent : Theme.textPrimary)
-                Text(Self.label(action)).font(.deck(12, .semibold))
+                Text(Self.label(action)).font(.deck(compact ? 13 : 12, .semibold))
                     .foregroundStyle(lit ? Theme.textPrimary : Theme.textSecondary)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
-            .frame(maxWidth: .infinity).frame(height: 88)
+            .padding(.horizontal, compact ? 8 : 0)
+            .frame(maxWidth: .infinity).frame(height: compact ? 60 : 88)
             .background(
                 RoundedRectangle(cornerRadius: Theme.wellCorner, style: .continuous)
                     .fill(lit

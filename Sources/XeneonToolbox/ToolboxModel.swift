@@ -157,6 +157,8 @@ final class ToolboxModel: ObservableObject {
 
     /// Whether the kiosk has a panel to live on; false shows the connect screen.
     @Published var edgePresent = true
+    /// The kiosk lives on a Sidecar iPad because the Edge is not connected.
+    @Published var onIPad = false
     /// A scaled Edge mode the user should fix (nil = native or dismissed).
     @Published var displayIssue: DisplayIssue?
     @Published var displayFixAppliedAt: Date?

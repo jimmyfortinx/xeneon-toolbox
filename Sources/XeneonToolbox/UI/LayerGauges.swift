@@ -12,6 +12,16 @@ extension EnvironmentValues {
     }
 }
 
+/// Set on dashboard tiles whose cells are short (the iPad's 4×4 grid), so a
+/// tile that stacks rows of content can show fewer or smaller rows.
+private struct TileCompactKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var tileCompact: Bool {
+        get { self[TileCompactKey.self] }
+        set { self[TileCompactKey.self] = newValue }
+    }
+}
+
 /// The tick ring as Core Animation layers: one path of 48 tick segments drawn
 /// dark, the same path drawn in the metric hue and masked by an arc whose
 /// `strokeEnd` the render server animates. Animating a SwiftUI shape instead

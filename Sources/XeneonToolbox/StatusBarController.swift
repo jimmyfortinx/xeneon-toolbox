@@ -10,6 +10,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let model: ToolboxModel
     /// nil until the first update, so launching without the panel still notifies.
     private var lastEdgePresent: Bool?
+    /// Called after the user turns "Use iPad" on or off, so the kiosk moves.
+    var onHostPreferenceChanged: (() -> Void)?
 
     init(model: ToolboxModel) {
         self.model = model
@@ -25,15 +27,16 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let present = model.edgePresent
         let symbol: String
         let tip: String
+        let host = model.onIPad ? "iPad" : "Xeneon Edge"
         if !present {
             symbol = "rectangle.slash"
             tip = "Xeneon Edge disconnected"
         } else if model.hiddenToBadge {
             symbol = "rectangle.dashed"
-            tip = "Xeneon Edge: desktop screen"
+            tip = "\(host): desktop screen"
         } else {
-            symbol = "menubar.rectangle"
-            tip = "Xeneon Edge: Toolbox bar"
+            symbol = model.onIPad ? "ipad.landscape" : "menubar.rectangle"
+            tip = "\(host): Toolbox bar"
         }
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)
             ?? NSImage(systemSymbolName: "rectangle", accessibilityDescription: tip)
@@ -53,12 +56,13 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         let present = model.edgePresent
 
-        let status = NSMenuItem(title: present ? "Xeneon Edge connected" : "Xeneon Edge disconnected",
-                                action: nil, keyEquivalent: "")
+        let statusTitle = !present ? "Xeneon Edge disconnected"
+            : model.onIPad ? "Toolbox on the iPad (Sidecar)" : "Xeneon Edge connected"
+        let status = NSMenuItem(title: statusTitle, action: nil, keyEquivalent: "")
         status.isEnabled = false
         menu.addItem(status)
         if !present {
-            let hint = NSMenuItem(title: "The Toolbox comes back when you plug it in", action: nil, keyEquivalent: "")
+            let hint = NSMenuItem(title: "The Toolbox comes back when you plug it in or connect an iPad", action: nil, keyEquivalent: "")
             hint.isEnabled = false
             menu.addItem(hint)
         }
@@ -75,11 +79,21 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(desktop)
 
         menu.addItem(.separator())
+        let ipad = NSMenuItem(title: "Use iPad When the Edge Is Unplugged", action: #selector(toggleUseIPad), keyEquivalent: "")
+        ipad.target = self
+        ipad.state = HostScreen.useIPad ? .on : .off
+        menu.addItem(ipad)
+
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Xeneon Toolbox", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
     @objc private func showBar() { model.restoreFromBadge() }
     @objc private func showDesktop() { model.hideToBadge() }
+    @objc private func toggleUseIPad() {
+        HostScreen.useIPad.toggle()
+        onHostPreferenceChanged?()
+    }
 
     // MARK: Notification
 
