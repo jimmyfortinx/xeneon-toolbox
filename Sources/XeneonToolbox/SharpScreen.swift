@@ -21,6 +21,10 @@ final class SharpScreen {
     /// Cleared when the setting is turned on again or the panel is replugged.
     private var gaveUp = false
     private var pendingRetry: DispatchWorkItem?
+    /// The virtual screen waits until the hub has brought every monitor online,
+    /// so macOS restores the saved arrangement first (see `DisplaySetQuietWindow`).
+    /// Monitors behind a hub were seen arriving up to 2.5 s apart.
+    private var displaySet = DisplaySetQuietWindow(quietPeriod: 4)
 
     var isActive: Bool { screen != nil }
 
@@ -116,6 +120,7 @@ final class SharpScreen {
 
     private func reconcile() {
         pendingRetry?.cancel(); pendingRetry = nil
+        let settleWait = displaySet.observe(Self.physicalDisplays(), at: ProcessInfo.processInfo.systemUptime)
         let panel = EdgeDisplayLocator.onlinePanel()
         if panel == nil { gaveUp = false }   // a replug is a fresh try
 
@@ -139,6 +144,11 @@ final class SharpScreen {
         warnedForeignMirror = false
 
         guard let screen else {
+            if settleWait > 0 {
+                AppLog.info("display", String(format: "sharp text: displays changed — waiting %.1f s before creating the virtual screen", settleWait))
+                scheduleRetry(after: settleWait)
+                return
+            }
             let size = CGDisplayScreenSize(panel)
             guard let created = XTVirtualScreen(
                 name: "Xeneon Edge (HiDPI)",
@@ -187,10 +197,19 @@ final class SharpScreen {
         // The poll ends the transition once it's really usable; the deadline catches one that never is.
     }
 
-    private func scheduleRetry() {
+    private func scheduleRetry(after delay: TimeInterval = 1) {
         let work = DispatchWorkItem { [weak self] in self?.reconcile() }
         pendingRetry = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// Online displays without the Toolbox's own virtual screen, which comes
+    /// and goes with this feature and must not count as the hub changing.
+    private static func physicalDisplays() -> Set<UInt32> {
+        Set(onlineDisplays().filter {
+            !(CGDisplayVendorNumber($0) == EdgeDisplayLocator.virtualVendorNumber
+                && CGDisplayModelNumber($0) == EdgeDisplayLocator.virtualModelNumber)
+        })
     }
 
     /// Remove the virtual screen; macOS drops the mirror and the panel keeps its place.
